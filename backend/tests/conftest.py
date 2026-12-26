@@ -11,7 +11,7 @@ def offline(monkeypatch):
         raise AssertionError("a test tried to use the internet")
     monkeypatch.setattr(httpx, "get", blocked)
     monkeypatch.setattr(httpx, "post", blocked)
-    for key in ("UPSTOX_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+    for key in ("UPSTOX_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "STREAMLIT_PASSWORD"):
         monkeypatch.setattr(config, key, "")
 
 

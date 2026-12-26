@@ -49,12 +49,12 @@ export interface TestSetup {
 export interface Watched extends Brief { note: string; was: Indication | null }
 export interface AlertRule { id: number; kind: 'indication' | 'price_above' | 'price_below'; symbol: string | null; name: string | null; level: N; enabled: number }
 export interface SentAlert { id: number; sent_at: string; symbol: string; name: string | null; title: string; message: string; tone: string; delivery: string }
-export interface Source { ok_at: string | null; error: string | null; on?: boolean }
+export interface Source { ok_at: string | null; error: string | null; on?: boolean; available?: boolean }
 export interface Named { symbol: string; name: string }
 export interface Status {
   prices_date: string | null; market_open: boolean; unread_alerts: number
   update: { running: boolean; step: string; done: number; total: number; error: string | null }
-  sources: Record<'daily' | 'history' | 'financials' | 'news' | 'live' | 'telegram', Source>
+  sources: Record<'daily' | 'history' | 'financials' | 'news' | 'live' | 'telegram' | 'online', Source>
   health: { total: number; rated: number; old_results: Named[]; no_results: Named[]; repaired: Named[] }
   weights: Weights
 }

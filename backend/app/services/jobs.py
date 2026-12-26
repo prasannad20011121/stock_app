@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from .. import config, db
 from ..providers import yahoo
-from . import alerts, ingest, scoring
+from . import alerts, ingest, publish, scoring
 
 log = logging.getLogger("jobs")
 _busy = threading.Lock()
@@ -83,9 +83,12 @@ def behind() -> bool:
 
 
 def loop(stop: threading.Event) -> None:
-    tried = -RETRY
+    tried = uploaded = -RETRY
     while not stop.is_set():
         if not _busy.locked() and time.monotonic() - tried >= RETRY and behind():
             tried = time.monotonic()
             update()
+        if not _busy.locked() and time.monotonic() - uploaded >= RETRY and publish.needed():
+            uploaded = time.monotonic()
+            publish.publish()
         stop.wait(30)

@@ -18,6 +18,7 @@ PORT = int(os.getenv("PORT") or 8000)
 UPSTOX_TOKEN = (os.getenv("UPSTOX_TOKEN") or "").strip()
 TELEGRAM_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
 TELEGRAM_CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
+STREAMLIT_PASSWORD = (os.getenv("STREAMLIT_PASSWORD") or "").strip()
 
 USER_AGENT = "StockAnalyser/1.0 (personal use)"
 IST = timezone(timedelta(hours=5, minutes=30))

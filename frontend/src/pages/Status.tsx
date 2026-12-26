@@ -63,6 +63,6 @@ function Weighting({ saved }: { saved: Weights }) {
 
 const Keys = ({ s }: { s: Data }) => (
   <Card title="Your keys"><p className="lab">Keys live in the file named .env in the app folder. They are never shown here. Restart the app after you change that file.</p>
-    <div className="stack" style={{ marginTop: 18, gap: 16 }}>{([['live', 'Live prices', 'Upstox, UPSTOX_TOKEN'], ['telegram', 'Phone alerts', 'Telegram, TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID']] as const).map(([k, name, about]) => <div key={k} className="row spread"><div><div className="b">{name}</div><div className="lab">{about}</div></div><span className={`num b ${s.sources[k].on ? 'up' : 'lab'}`}>{s.sources[k].on ? '✓ Added' : 'Not added'}</span></div>)}</div>
+    <div className="stack" style={{ marginTop: 18, gap: 16 }}>{([['live', 'Live prices', 'Upstox, UPSTOX_TOKEN'], ['telegram', 'Phone alerts', 'Telegram, TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID'], ['online', 'Online page', 'Streamlit, set up with publish.bat']] as const).filter(([k]) => k !== 'online' || s.sources.online.available).map(([k, name, about]) => <div key={k} className="row spread"><div><div className="b">{name}</div><div className="lab">{about}</div>{k === 'online' && s.sources.online.on && <div className={s.sources.online.error ? 'error' : 'lab'}>{s.sources.online.error ?? (s.sources.online.ok_at ? `Last upload ${moment(s.sources.online.ok_at)}` : 'Not uploaded yet')}</div>}</div><span className={`num b ${s.sources[k].on ? 'up' : 'lab'}`}>{s.sources[k].on ? '✓ Added' : 'Not added'}</span></div>)}</div>
   </Card>
 )

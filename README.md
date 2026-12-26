@@ -38,6 +38,29 @@ Upstox does not allow its prices to be shown to other people, even for free. Eve
 
 Alerts are sent only while the app is running.
 
+## Optional: online page (Streamlit, free)
+
+A small view-only page for your phone or friends: market summary, all stocks, and the reasons for each one. Your computer does the work and uploads the results after each update. The page has **no live prices and no alerts**.
+
+The results are encrypted before they are uploaded, because this repository is public. Viewers type a password to open them.
+
+1. Double-click `publish.bat`. It makes a password, saves it in your `.env` file as `STREAMLIT_PASSWORD`, and uploads the first results. Restart the app once afterwards.
+2. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
+3. Click **Create app**, then **Yup, I have an app**, and fill in:
+   - Repository: `prasannad20011121/stock_app`
+   - Branch: `main`
+   - Main file path: `streamlit_app/app.py`
+4. Click **Deploy**. The first start takes a few minutes.
+5. To allow only people you invite, open the app's settings, choose **Sharing**, then **Only specific people can view this app**, and add their email addresses. A free account can have one private app.
+
+Good to know:
+
+- The page sleeps after 12 hours without visitors. Anyone who opens it can wake it.
+- Results change only when your computer runs the app. The page says so when they are more than 5 days old.
+- Keep the page and its password private. Showing indications to the public may need SEBI registration and a data licence.
+- To change the password, edit `STREAMLIT_PASSWORD` in `.env` (12 characters or more, and hard to guess) and run `publish.bat` again. The old uploaded file is replaced.
+- If you make the repository private, add a read-only GitHub token as `GITHUB_TOKEN` in the Streamlit app's secrets, or the page cannot read the results.
+
 ## How the indication is made
 
 | Score | Share | What it looks at |
@@ -71,9 +94,11 @@ backend/app/analysis    indicators, scores, indication, backtest, price repair (
 backend/app/services    loading, scoring, screener, alerts, live prices, background jobs
 backend/app/api         what the screens call
 frontend/src            React screens
+streamlit_app           the small online page, and the encryption it shares with the app
 ```
 
 - Tests: `cd backend`, then `..\.venv\Scripts\python -m pytest` (install `pytest` first).
+- Online page tests: `pip install -r streamlit_app/requirements.txt pytest`, then `python -m pytest streamlit_app/tests`.
 - Screens with live reload: start the app, then `npm run dev` in `frontend` and open port 5173.
 - If you change a score formula, raise `FORMULA` in `services/scoring.py`.
 
