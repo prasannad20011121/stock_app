@@ -23,6 +23,8 @@ export interface Stock extends Omit<Brief, 'spark'> {
   profit_basis: string; results_date: string | null; series: string; one_time: boolean; odd_year: boolean; results_old: boolean; converted: boolean; for: string[]; against: string[]
   since: string | null; since_is_start: boolean; quarters: Results[]; years: Results[]; watching: boolean
 }
+export interface Peer { symbol: string; name: string; price: N; change_pct: N; market_cap: N; ret12m: N; pe: N; pb: N; roe: N; sales_yoy: N; overall: N; indication: Indication; thin: boolean; self: boolean }
+export interface Peers { group: string | null; industry: string; total: number; rows: Peer[]; middle: Record<'ret12m' | 'pe' | 'pb' | 'roe' | 'sales_yoy', N> }
 export interface Bar { date: string; open: number; high: number; low: number; close: number; volume: N; sma50: N; sma200: N }
 export interface News { title: string; source: string; link: string; published: string | null }
 export interface Rule { field: string; op: string; value: number | string }

@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 from .. import config, db
 from ..analysis.indication import LEVELS, NO_DATA
 from ..providers import news as news_feed
-from ..services import live, scoring
+from ..services import live, peers, scoring
 from .common import brief, known, previous_indication
 
 router = APIRouter()
@@ -89,6 +89,15 @@ def stock(symbol: str):
     return {**m, "since": since, "since_is_start": bool(history) and since == history[0]["date"], "history": history,
             "quarters": [q for q in results["Q"].values() if "NetIncome" in q or "OperatingRevenue" in q][-5:], "years": list(results["A"].values())[-5:],
             "watching": watching is not None}
+
+
+@router.get("/stocks/{symbol}/peers")
+def similar(symbol: str):
+    with db.session() as con:
+        symbol = known(con, symbol)
+        if not scoring.snapshot(con, symbol):
+            raise HTTPException(409, "This stock is still loading. Try again in a few minutes.")
+        return peers.find(con, symbol)
 
 
 @router.get("/stocks/{symbol}/prices")

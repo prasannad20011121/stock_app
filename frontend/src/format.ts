@@ -5,8 +5,11 @@ export const num = (x: number | null | undefined, digits = 2) =>
   missing(x) ? DASH : x.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace('-', '−')
 export const rupees = (x: number | null | undefined, digits = 2) => (missing(x) ? DASH : '₹' + num(x, digits))
 export const crore = (x: number | null | undefined) => (missing(x) ? DASH : num(x / 1e7, Math.abs(x) < 1e9 ? 1 : 0))
-export const signed = (x: number | null | undefined, digits = 2) =>
-  missing(x) ? DASH : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(digits)}%`
+export const signed = (x: number | null | undefined, digits = 2) => {
+  if (missing(x)) return DASH
+  const size = Math.abs(x).toFixed(digits)
+  return `${Number(size) === 0 ? '' : x > 0 ? '+' : '−'}${size}%` // never "−0%"
+}
 /** 0.241 becomes 24.1% */
 export const share = (x: number | null | undefined, digits = 1) => (missing(x) ? DASH : num(x * 100, digits) + '%')
 

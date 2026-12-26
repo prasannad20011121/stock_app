@@ -78,7 +78,8 @@ Good to know:
 - **Strong** 70 or more, **Positive** 55, **Neutral** 40, **Weak** 25, **Avoid** below that.
 - A company with Quality below 35 is never better than Neutral. A stock below its 200-day average is never Strong.
 - A stock that trades less than ₹50 lakh a day on average is never better than Neutral, because it can be hard to sell and is easier to manipulate. The same goes for stocks in NSE's BZ group, new listings with no price trend yet, companies without results, and companies whose profit is so large for their price (P/E below 3) that it is probably a one-time gain.
-- Every company is compared with the Nifty 500 companies of its industry, so smaller companies never change the scores of larger ones.
+- The stock page lists similar companies: the same line of business (from Yahoo), closest in size.
+- For the scores, every company is compared with the Nifty 500 companies of its industry, so smaller companies never change the scores of larger ones.
 - The score must pass a line by 2 points before the indication changes.
 - You can change the shares on the Data status page.
 

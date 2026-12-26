@@ -65,14 +65,16 @@ def _smaller_companies() -> None:
             need = ingest.rest_due(con)
         if not need:
             break
-        done = ingest.load_rest(need, lambda n: n % SHOW_EVERY == 0 or (n % 10 == 0 and _prices_first()))
+        prices = set(need) != {"business"}  # finding similar companies does not change any score
+        done = ingest.load_rest(need, lambda n: (prices and n % SHOW_EVERY == 0) or (n % 10 == 0 and _prices_first()))
         with db.session() as con:
             db.mark_source(con, "history")
             db.mark_source(con, "financials")
             left = ingest.rest_due(con)
-        ingest.check_splits()
-        ingest.step("Working out scores")
-        scoring.recompute(fill=not left)
+        if prices:
+            ingest.check_splits()
+            ingest.step("Working out scores")
+            scoring.recompute(fill=not left)
         if _prices_first() or not done:
             return
 

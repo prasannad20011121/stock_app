@@ -53,7 +53,7 @@ def test_every_stock_joins_and_known_industries_are_kept(store, monkeypatch):
         got = {r["symbol"]: (r["industry"], r["in_nifty500"], r["series"]) for r in store.rows(con, "SELECT * FROM stocks")}
         assert got == {"BIG": ("Chemicals", 1, "EQ"), "MID": ("Textiles", 0, "EQ"), "TINY": (UNKNOWN, 0, "BE")}
         assert ingest.active_symbols(con) == ["BIG", "MID", "TINY"] and ingest.active_symbols(con, core=False) == ["MID", "TINY"]
-        assert ingest.rest_due(con)["industry"] == {"TINY"}  # NSE already told us about MID
+        assert ingest.rest_due(con)["business"] == {"BIG", "MID", "TINY"}
         con.execute("UPDATE stocks SET industry='Realty' WHERE symbol='TINY'")
     ingest.refresh_universe()
     with store.session() as con:
@@ -61,7 +61,7 @@ def test_every_stock_joins_and_known_industries_are_kept(store, monkeypatch):
     monkeypatch.setattr(config, "ALL_STOCKS", False)
     ingest.refresh_universe()
     with store.session() as con:
-        assert ingest.active_symbols(con) == ["BIG"] and ingest.rest_due(con) == {}
+        assert ingest.active_symbols(con) == ["BIG"] and ingest.rest_due(con) == {"business": {"BIG"}}
 
 
 def test_a_database_from_the_first_version_is_upgraded(tmp_path, monkeypatch):
@@ -289,3 +289,27 @@ def test_pages_work_on_data_saved_by_the_first_version(client, ready):  # noqa: 
         db.set_setting(con, "scored_at", 1)
     for path in ("/dashboard", "/dashboard?stocks=all", "/screener", "/status", "/stocks/RISER", "/watchlist"):
         assert client.get("/api" + path).status_code == 200, path
+
+
+def test_similar_companies(client, ready):  # noqa: F811
+    from app.services import peers
+    base = {"price": 10.0, "change_pct": 0.0, "ret12m": 0.1, "pb": 1.0, "roe": 0.1, "sales_yoy": 0.1, "overall": 50.0, "indication": "Neutral", "industry": "Healthcare"}
+    # name: (line of business, value, thin, P/E)
+    made = {"ME": ("Medical Care Facilities", 100, False, 30.0), "NEAR": ("Medical Care Facilities", 120, False, 20.0), "GIANT": ("Medical Care Facilities", 90000, False, 60.0), "SMALL": ("Medical Care Facilities", 60, False, 40.0),
+            "QUIET": ("Medical Care Facilities", 101, True, 10.0), "PILLS": ("Drug Manufacturers—General", 100, False, 5.0), "PILLS2": ("Drug Manufacturers—Specialty & Generic", 100, False, 5.0), "ODD": (None, 100, False, None)}
+    import json
+    with ready.session() as con:
+        for s, (kind, value, thin, pe) in made.items():
+            con.execute("INSERT INTO stocks(symbol,name,industry,isin,business) VALUES(?,?,'Healthcare','I',?)", (s, s, kind))
+            con.execute("INSERT INTO snapshots VALUES(?,'2026-12-24',?)", (s, json.dumps({**base, "symbol": s, "name": s, "market_cap": value, "thin": thin, "pe": pe})))
+        db.set_setting(con, "scored_at", 5)
+        some = peers.find(con, "ME", most=3)
+    got = client.get("/api/stocks/ME/peers").json()
+    assert got["group"] == "Hospitals and clinics" and got["total"] == 4
+    assert [r["symbol"] for r in got["rows"]] == ["GIANT", "NEAR", "QUIET", "ME", "SMALL"] and [r["symbol"] for r in got["rows"] if r["self"]] == ["ME"]
+    assert [r["symbol"] for r in some["rows"]] == ["GIANT", "NEAR", "ME", "SMALL"]  # the one that hardly trades is the first to go
+    assert some["middle"]["pe"] == 40.0  # the middle of the others, without the company itself
+    pills = client.get("/api/stocks/PILLS/peers").json()
+    assert pills["group"] is None and pills["total"] == 7  # only one other medicine maker, so all of Healthcare is used
+    assert client.get("/api/stocks/ODD/peers").status_code == 200 and client.get("/api/stocks/NOPE/peers").status_code == 404
+    assert peers.label("Drug Manufacturers—General") == peers.label("Drug Manufacturers—Specialty & Generic") and peers.label("Insurance—Life") == "Insurance, Life"

@@ -1,11 +1,11 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { type Bar, call, type News, type Results, type Stock, useChange, useGet, useLive } from '../api'
+import { type Bar, call, type News, type Peers, type Results, type Stock, useChange, useGet, useLive } from '../api'
 import { ago, clock, company, crore, day, DASH, industry, month, num, rupees, share } from '../format'
 import { Columns } from '../parts/charts'
 import { useTab } from '../parts/Layout'
 import { PriceChart } from '../parts/PriceChart'
-import { Card, Change, Icon, Loading, mark, Problem, ScoreRing } from '../parts/ui'
+import { Card, Change, Icon, Loading, mark, Pill, Problem, ScoreRing, SmallRing, useOpen } from '../parts/ui'
 
 const SPANS = ['1M', '6M', '1Y', '5Y', '10Y'] as const
 const COLOR: Record<string, string> = { Strong: 'var(--up)', Positive: 'var(--up)', Neutral: 'var(--ink)', Weak: 'color-mix(in srgb, var(--weak) 80%, var(--ink))', Avoid: 'var(--dn)' }
@@ -55,6 +55,7 @@ export function StockPage() {
         <div className="grid" style={{ gridTemplateRows: 'auto 1fr' }}><Card title="Reasons for"><Why list={s.for} good none="Nothing stands out in its favour right now." /></Card><Card title="Reasons against"><Why list={s.against} none="Nothing stands out against it right now." /></Card></div>
       </div>
       <div className="grid c3 facts"><Card title="Quarterly results" note="₹ crore"><Bars rows={s.quarters} /></Card><Card title="Key numbers" note={s.results_date ? `Results to ${month(s.results_date)}` : undefined}><KeyNumbers s={s} /></Card><Card title="Latest news">{headlines(4)}</Card></div>
+      <Similar symbol={symbol} />
     </>}
     {tab === 'financials' && <>
       <div className="grid c2"><Card title="Yearly results" note="₹ crore"><Bars rows={s.years} /></Card><Card title="Quarterly results" note="₹ crore"><Bars rows={s.quarters} /></Card></div>
@@ -62,6 +63,28 @@ export function StockPage() {
     </>}
     {tab === 'news' && <Card title={`News about ${company(s.name)}`}>{headlines(12)}</Card>}
   </>
+}
+
+/** The company beside others in the same line of business, closest in size. */
+function Similar({ symbol }: { symbol: string }) {
+  const { data: d } = useGet<Peers>(`/stocks/${encodeURIComponent(symbol)}/peers`), open = useOpen()
+  if (!d || !d.rows.some((r) => r.symbol === symbol)) return <Card title="Similar companies"><p className="lab">Looking for similar companies…</p></Card>
+  if (d.rows.length < 2) return <Card title="Similar companies"><p className="lab">No similar companies were found on NSE.</p></Card>
+  const change = (x: number | null) => <Change value={x === null ? null : x * 100} digits={0} />
+  return (
+    <Card title="Similar companies" note={`${d.group ?? industry(d.industry)}, closest in size${d.total > d.rows.length - 1 ? ` (${d.rows.length - 1} of ${num(d.total, 0)})` : ''}`}>
+      <div className="scroll"><table>
+        <thead><tr><th>Company</th><th>Market value ₹ Cr</th><th>Price ₹</th><th>1 year</th><th>P/E</th><th>P/B</th><th>ROE</th><th>Sales growth</th><th>Indication</th></tr></thead>
+        <tbody>
+          {d.rows.map((r) => <tr key={r.symbol} className={r.self ? 'me' : 'go'} tabIndex={r.self ? undefined : 0} onClick={() => !r.self && open(r.symbol)} onKeyDown={(e) => e.key === 'Enter' && !r.self && open(r.symbol)}>
+            <td><div className="company"><SmallRing value={r.overall} level={r.indication} /><div><span className="b" title={r.name}>{company(r.name)}</span>{(r.self || r.thin) && <span className="lab">{r.self ? 'This company' : 'Hardly trades'}</span>}</div></div></td>
+            <td className="num">{crore(r.market_cap)}</td><td className="num">{num(r.price)}</td><td>{change(r.ret12m)}</td><td className="num">{num(r.pe, 1)}</td><td className="num">{num(r.pb, 1)}</td><td className="num">{share(r.roe)}</td><td>{change(r.sales_yoy)}</td><td><Pill level={r.indication} /></td></tr>)}
+          <tr><td className="lab">Middle of the others</td><td /><td /><td>{change(d.middle.ret12m)}</td><td className="num">{num(d.middle.pe, 1)}</td><td className="num">{num(d.middle.pb, 1)}</td><td className="num">{share(d.middle.roe)}</td><td>{change(d.middle.sales_yoy)}</td><td /></tr>
+        </tbody>
+      </table></div>
+      <p className="lab" style={{ marginTop: 10 }}>Sales growth compares the latest quarter with a year earlier. Click a company to open it.</p>
+    </Card>
+  )
 }
 
 /** Says when a limit, and not the score alone, decided the indication. */

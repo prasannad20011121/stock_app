@@ -115,6 +115,7 @@ td.num { font-size: 15.5px; }
 tr:last-child td { border-bottom: 0; }
 th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-child, td:last-child { padding-right: 0; }
 .left { text-align: left !important; }
+tbody tr.me td { background: color-mix(in srgb, var(--acc) 13%, transparent); }
 tbody tr.go { cursor: pointer; } tbody tr.go:hover td { background: color-mix(in srgb, var(--card2) 55%, transparent); }
 .company { display: flex; align-items: center; gap: 12px; }
 .company .b { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }

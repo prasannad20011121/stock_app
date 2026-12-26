@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 
 # Columns added after the first version. Databases made earlier get them when the app starts.
-ADDED = [("stocks", "in_nifty500", "INTEGER NOT NULL DEFAULT 1"), ("stocks", "series", "TEXT NOT NULL DEFAULT 'EQ'"),
+ADDED = [("stocks", "business", "TEXT"), ("stocks", "in_nifty500", "INTEGER NOT NULL DEFAULT 1"), ("stocks", "series", "TEXT NOT NULL DEFAULT 'EQ'"),
          ("fetches", "tried_at", "TEXT"), ("scores", "held", "INTEGER")]
 
 

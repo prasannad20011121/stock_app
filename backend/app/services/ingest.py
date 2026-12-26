@@ -120,11 +120,13 @@ def _financials(symbol: str) -> bool:
     return bool(points)
 
 
-def _industry(symbol: str) -> bool:
-    name = translate(*yahoo.industry(symbol))
+def _business(symbol: str) -> bool:
+    """The exact line of business, used to find similar companies. It also gives an industry when NSE has none."""
+    sector, business = yahoo.industry(symbol)
     with db.session() as con:
-        con.execute("UPDATE stocks SET industry=? WHERE symbol=?", (name, symbol))
-    return name != UNKNOWN
+        con.execute("UPDATE stocks SET business=? WHERE symbol=?", (business, symbol))
+        con.execute("UPDATE stocks SET industry=? WHERE symbol=? AND industry=?", (translate(sector, business), symbol, UNKNOWN))
+    return bool(business)
 
 
 def _load(symbols: list[str], kind: str, work, label: str) -> int:
@@ -149,21 +151,20 @@ def load_financials(symbols: list[str]) -> int:
 
 
 def rest_due(con) -> dict[str, set[str]]:
-    """What is still missing or old for stocks outside the Nifty 500."""
-    if not config.ALL_STOCKS:
-        return {}
-    unknown = {r[0] for r in con.execute("SELECT symbol FROM stocks WHERE active=1 AND in_nifty500=0 AND industry=?", (UNKNOWN,))}
-    need = {"history": set(due(con, "history", None, core=False)), "industry": set(due(con, "industry", None, core=False)) & unknown,
-            "financials": set(due(con, "financials", REST_DAYS, core=False))}
+    """What is still missing or old: everything for stocks outside the Nifty 500, and the line of business for all."""
+    blank = {r[0] for r in con.execute("SELECT symbol FROM stocks WHERE active=1 AND business IS NULL")}
+    need = {"business": set(due(con, "business", None)) & blank}
+    if config.ALL_STOCKS:
+        need.update(history=set(due(con, "history", None, core=False)), financials=set(due(con, "financials", REST_DAYS, core=False)))
     return {k: v for k, v in need.items() if v}
 
 
 def load_rest(need: dict[str, set[str]], stop) -> int:
     """Fill in smaller companies one by one. stop() is asked after each, so an evening update can go first."""
     with db.session() as con:
-        symbols = [s for s in active_symbols(con, core=False) if any(s in v for v in need.values())]
-    step("Adding the smaller NSE companies", len(symbols))
-    work = {"history": _history, "industry": _industry, "financials": _financials}
+        symbols = [s for s in active_symbols(con) if any(s in v for v in need.values())]
+    step("Finding similar companies" if set(need) == {"business"} else "Adding the smaller NSE companies", len(symbols))
+    work = {"history": _history, "financials": _financials, "business": _business}
     for i, symbol in enumerate(symbols):
         for kind, wanted in need.items():
             if symbol in wanted:
