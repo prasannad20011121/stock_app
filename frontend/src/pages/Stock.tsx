@@ -1,7 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { type Bar, call, type News, type Results, type Stock, useChange, useGet, useLive } from '../api'
-import { ago, company, crore, day, DASH, industry, month, num, rupees, share } from '../format'
+import { ago, clock, company, crore, day, DASH, industry, month, num, rupees, share } from '../format'
 import { Columns } from '../parts/charts'
 import { useTab } from '../parts/Layout'
 import { PriceChart } from '../parts/PriceChart'
@@ -28,7 +28,7 @@ export function StockPage() {
       <div>
         <h1>{company(s.name)}</h1><div className="lab">NSE: {s.symbol} · {industry(s.industry)}</div>
         <div className="big" style={{ fontSize: 44, marginTop: 12 }}>{rupees(price)}</div>
-        <div className="row" style={{ fontSize: 18, marginTop: 2 }}><Change value={change} />{quote ? <span className="live">Live</span> : <span className="live off">Closing price, {day(s.date, false)}</span>}</div>
+        <div className="row" style={{ fontSize: 18, marginTop: 2 }}><Change value={change} />{quote && live ? <span className={`live ${live.market_open ? '' : 'off'}`} title={live.source === 'nse' ? 'From NSE, about 1 to 3 minutes behind the market' : undefined}>{!live.market_open ? `Last price today, ${clock(quote.time)}` : live.source === 'upstox' ? 'Live' : `NSE price at ${clock(quote.time)}`}</span> : <span className="live off">Closing price, {day(s.date, false)}</span>}</div>
         <div className="range"><div style={{ width: `${spot}%` }} /><i style={{ left: `${spot}%` }} /></div>
         <div className="row spread lab" style={{ marginTop: 9 }}><span>Year low {rupees(s.low52, 0)}</span><span>Year high {rupees(s.high52, 0)}</span></div>
       </div>

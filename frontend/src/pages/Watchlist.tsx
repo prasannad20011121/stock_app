@@ -18,7 +18,7 @@ export function Watchlist() {
   if (error) return <>{tabs}<Problem error={error} retry={() => { list.refetch(); alerts.refetch() }} /></>
   if (!list.data || !alerts.data) return <>{tabs}<Loading /></>
   const { rules, sent } = alerts.data, phone = status?.sources.telegram.on
-  const now = !live?.enabled ? 'Closing prices' : live.error ? live.error : live.market_open ? 'Live, every 5 seconds' : 'Market is closed'
+  const now = !live?.enabled ? 'Closing prices' : live.error ? live.error : !live.market_open ? 'Market is closed' : live.source === 'upstox' ? 'Live, every 5 seconds' : 'NSE prices, 1 to 3 minutes behind'
   if (tab === 'history') return <>{tabs}<Card title="Alerts sent" note="Newest first"><Timeline sent={sent} full /></Card></>
   if (tab === 'alerts') return <>{tabs}<div className="grid side-right"><Rules rules={rules} /><Phone sent={sent} on={phone} /></div></>
   return <>

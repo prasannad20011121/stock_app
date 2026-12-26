@@ -24,7 +24,7 @@ def status():
     return {
         "prices_date": day, "update": ingest.progress, "market_open": config.market_is_open(), "unread_alerts": unread,
         "sources": {"daily": source("daily"), "history": source("history"), "financials": source("financials"), "news": source("news"),
-                    "live": {**source("live"), "on": live.enabled()}, "telegram": {**source("telegram"), "on": telegram.configured()},
+                    "live": {**source("live"), "on": live.enabled(), "from": live.source(), "key": bool(config.UPSTOX_TOKEN)}, "telegram": {**source("telegram"), "on": telegram.configured()},
                     "online": {**source("online"), "on": publish.enabled(), "available": publish.FOLDER.exists()}},
         "health": {"total": total, "rated": sum(m["indication"] != NO_DATA for m in stocks),
                    "old_results": names(lambda m: m["results_old"]), "no_results": names(lambda m: m["quality"] is None),

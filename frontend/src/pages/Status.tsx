@@ -5,7 +5,7 @@ import { company, day, moment } from '../format'
 import { useTab } from '../parts/Layout'
 import { Card, CountRing, Icon, type IconName, Loading, Problem } from '../parts/ui'
 
-const SOURCES: [keyof Data['sources'], string, string, IconName][] = [['daily', 'Daily prices', 'NSE daily file', 'up'], ['history', 'Price history', 'Yahoo Finance', 'back'], ['financials', 'Company results', 'Yahoo Finance', 'data'], ['news', 'News', 'Google News', 'news'], ['live', 'Live prices', 'Upstox key, optional', 'zap'], ['telegram', 'Phone alerts', 'Telegram bot, optional', 'phone']]
+const SOURCES: [keyof Data['sources'], string, string, IconName][] = [['daily', 'Daily prices', 'NSE daily file', 'up'], ['history', 'Price history', 'Yahoo Finance', 'back'], ['financials', 'Company results', 'Yahoo Finance', 'data'], ['news', 'News', 'Google News', 'news'], ['live', 'Prices during the day', 'NSE, 1 to 3 minutes behind', 'zap'], ['telegram', 'Phone alerts', 'Telegram bot, optional', 'phone']]
 
 export function Status() {
   const [tab, tabs] = useTab({ data: 'Data', settings: 'Settings' }), { data: s, error, refetch } = useStatus(), update = useChange(() => call('/status/update', 'POST'))
@@ -16,7 +16,7 @@ export function Status() {
   return <>
     {tabs}
     <div><div className="head"><h2>Where the data comes from{s.prices_date && <small>Prices up to {day(s.prices_date)}</small>}</h2><button className="btn" disabled={s.update.running || update.isPending} onClick={() => update.mutate()}>{s.update.running ? 'Updating…' : 'Update now'}</button></div>
-      <div className="grid c6">{SOURCES.map(([key, name, from, icon]) => <Tile key={key} name={name} from={from} icon={icon} s={s.sources[key]} />)}</div></div>
+      <div className="grid c6">{SOURCES.map(([key, name, from, icon]) => <Tile key={key} name={name} from={key === 'live' && s.sources.live.from === 'upstox' ? 'Upstox, live' : from} icon={icon} s={s.sources[key]} />)}</div></div>
     <div className="grid c2">
       <Card title="Data health"><div className="row wrap" style={{ gap: 30, marginTop: 6, alignItems: 'flex-start' }}><CountRing value={h.rated} total={h.total} label="stocks" /><div className="stack" style={{ flex: 1, minWidth: 230 }}><p>have enough data for an indication.</p>
         <Check name="Results older than 6 months" list={h.old_results} about="Yahoo has no newer results for these, so their Quality and Valuation may be out of date." />
@@ -63,6 +63,6 @@ function Weighting({ saved }: { saved: Weights }) {
 
 const Keys = ({ s }: { s: Data }) => (
   <Card title="Your keys"><p className="lab">Keys live in the file named .env in the app folder. They are never shown here. Restart the app after you change that file.</p>
-    <div className="stack" style={{ marginTop: 18, gap: 16 }}>{([['live', 'Live prices', 'Upstox, UPSTOX_TOKEN'], ['telegram', 'Phone alerts', 'Telegram, TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID'], ['online', 'Online page', 'Streamlit, set up with publish.bat']] as const).filter(([k]) => k !== 'online' || s.sources.online.available).map(([k, name, about]) => <div key={k} className="row spread"><div><div className="b">{name}</div><div className="lab">{about}</div>{k === 'online' && s.sources.online.on && <div className={s.sources.online.error ? 'error' : 'lab'}>{s.sources.online.error ?? (s.sources.online.ok_at ? `Last upload ${moment(s.sources.online.ok_at)}` : 'Not uploaded yet')}</div>}</div><span className={`num b ${s.sources[k].on ? 'up' : 'lab'}`}>{s.sources[k].on ? '✓ Added' : 'Not added'}</span></div>)}</div>
+    <div className="stack" style={{ marginTop: 18, gap: 16 }}>{([['live', 'Live prices every 5 seconds', 'Optional. Upstox, UPSTOX_TOKEN'], ['telegram', 'Phone alerts', 'Telegram, TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID'], ['online', 'Online page', 'Streamlit, set up with publish.bat']] as const).filter(([k]) => k !== 'online' || s.sources.online.available).map(([k, name, about]) => <div key={k} className="row spread"><div><div className="b">{name}</div><div className="lab">{about}</div>{k === 'online' && s.sources.online.on && <div className={s.sources.online.error ? 'error' : 'lab'}>{s.sources.online.error ?? (s.sources.online.ok_at ? `Last upload ${moment(s.sources.online.ok_at)}` : 'Not uploaded yet')}</div>}</div><span className={`num b ${(k === 'live' ? s.sources.live.key : s.sources[k].on) ? 'up' : 'lab'}`}>{(k === 'live' ? s.sources.live.key : s.sources[k].on) ? '✓ Added' : 'Not added'}</span></div>)}</div>
   </Card>
 )

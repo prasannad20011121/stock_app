@@ -49,7 +49,7 @@ export interface TestSetup {
 export interface Watched extends Brief { note: string; was: Indication | null }
 export interface AlertRule { id: number; kind: 'indication' | 'price_above' | 'price_below'; symbol: string | null; name: string | null; level: N; enabled: number }
 export interface SentAlert { id: number; sent_at: string; symbol: string; name: string | null; title: string; message: string; tone: string; delivery: string }
-export interface Source { ok_at: string | null; error: string | null; on?: boolean; available?: boolean }
+export interface Source { ok_at: string | null; error: string | null; on?: boolean; available?: boolean; from?: 'upstox' | 'nse' | null; key?: boolean }
 export interface Named { symbol: string; name: string }
 export interface Status {
   prices_date: string | null; market_open: boolean; unread_alerts: number
@@ -59,7 +59,8 @@ export interface Status {
   weights: Weights
 }
 export interface Weights { momentum: number; quality: number; valuation: number }
-export interface Live { enabled: boolean; market_open: boolean; error: string | null; prices: Record<string, { price: number; change_pct: N }> }
+export interface Quote { price: number; change_pct: N; time: string }
+export interface Live { enabled: boolean; source: 'upstox' | 'nse' | null; market_open: boolean; error: string | null; prices: Record<string, Quote> }
 
 export async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let r: Response
@@ -90,6 +91,10 @@ export function useLive(symbols: string[]) {
   const list = [...symbols].sort().join(',')
   return useQuery({
     queryKey: ['live', list], queryFn: () => call<Live>('/live?symbols=' + encodeURIComponent(list)), enabled: list !== '', placeholderData: keepPreviousData,
-    refetchInterval: (q) => (q.state.data?.enabled && q.state.data.market_open ? 5000 : 60000),
+    refetchInterval: (q) => {
+      const d = q.state.data
+      if (!d?.enabled || !d.market_open) return 60000
+      return d.source === 'upstox' || Object.keys(d.prices).length < symbols.length ? 5000 : 20000
+    },
   }).data
 }

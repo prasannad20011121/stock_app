@@ -17,6 +17,7 @@ export const day = (s: string | null | undefined, year = true) =>
 export const month = (s: string) => `${MONTHS[date(s).getMonth()]} ${s.slice(2, 4)}`
 export const moment = (s: string | null | undefined) =>
   s ? `${day(s, false)}, ${date(s).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()}` : DASH
+export const clock = (s: string) => date(s).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()
 export function ago(s: string | null) {
   if (!s) return ''
   const hours = (Date.now() - date(s).getTime()) / 36e5

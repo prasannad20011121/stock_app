@@ -20,11 +20,17 @@ npm run build
 
 Keep the black window open while you use the app. Close it to stop. Prices update by themselves after 6:30 pm on trading days, or when you next start the app.
 
-## Optional: live prices and phone alerts
+## Prices during the day
+
+While the market is open, the app shows near-live prices for the stock you are viewing, your watchlist and your price alerts. They come from [NSE's own free server](https://www.nseindia.in/nse-mcp), are about 1 to 3 minutes behind, and need no key. The time beside the price is the time NSE gives. Scores always use closing prices.
+
+NSE offers this for information and learning, not for trading, advice or commercial products. The app asks for each stock at most once a minute and does not save the answers. To turn it off, add `NSE_LIVE=off` to your `.env` file.
+
+## Optional: real live prices and phone alerts
 
 Copy `.env.example` to a new file named `.env`, fill in what you want, and restart the app. **Never share your `.env` file.**
 
-**Live prices (Upstox, free).** Without this, the app shows closing prices.
+**Live prices every 5 seconds (Upstox, free).** Only needed if 1 to 3 minutes behind is not enough.
 1. Open an Upstox account and go to its [Developer Apps page](https://upstox.com/developer/api-documentation/analytics-token/).
 2. On the **Analytics** tab, press **Generate Token**. The key is read-only, cannot place orders, and lasts one year.
 3. Put it in `.env` as `UPSTOX_TOKEN=`.
@@ -40,7 +46,7 @@ Alerts are sent only while the app is running.
 
 ## Optional: online page (Streamlit, free)
 
-A small view-only page for your phone or friends: market summary, all stocks, and the reasons for each one. Your computer does the work and uploads the results after each update. The page has **no live prices and no alerts**.
+A small view-only page for your phone or friends: market summary, all stocks, and the reasons for each one. Your computer does the work and uploads the results after each update. The page has **no prices from during the day and no alerts**.
 
 The results are encrypted before they are uploaded, because this repository is public. Viewers type a password to open them.
 
@@ -57,7 +63,7 @@ Good to know:
 
 - The page sleeps after 12 hours without visitors. Anyone who opens it can wake it.
 - Results change only when your computer runs the app. The page says so when they are more than 5 days old.
-- Keep the page and its password private. Showing indications to the public may need SEBI registration and a data licence.
+- Keep the page and its password private. [NSE's terms](https://www.nseindia.in/static/nse-terms-of-use) do not allow showing its data to other people without written permission, and this page shows closing prices from NSE. The safest use is for yourself only, unless NSE agrees. Showing indications to the public may also need SEBI registration.
 - To change the password, edit `STREAMLIT_PASSWORD` in `.env` (12 characters or more, and hard to guess) and run `publish.bat` again. The old uploaded file is replaced.
 - If you make the repository private, add a read-only GitHub token as `GITHUB_TOKEN` in the Streamlit app's secrets, or the page cannot read the results.
 
@@ -89,7 +95,7 @@ Double-click `package.bat`, and send them `release/stock-analyser.zip`. It has n
 ## For developers
 
 ```
-backend/app/providers   NSE, Yahoo, Google News, Upstox, Telegram
+backend/app/providers   NSE (daily file and near-live), Yahoo, Google News, Upstox, Telegram
 backend/app/analysis    indicators, scores, indication, backtest, price repair (no database or internet)
 backend/app/services    loading, scoring, screener, alerts, live prices, background jobs
 backend/app/api         what the screens call

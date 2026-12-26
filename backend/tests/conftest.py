@@ -2,6 +2,8 @@ import httpx
 import pytest
 
 from app import config, db
+from app.providers import nse_live
+from app.services import live
 
 
 @pytest.fixture(autouse=True)
@@ -11,6 +13,10 @@ def offline(monkeypatch):
         raise AssertionError("a test tried to use the internet")
     monkeypatch.setattr(httpx, "get", blocked)
     monkeypatch.setattr(httpx, "post", blocked)
+    monkeypatch.setattr(nse_live, "prices", blocked)
+    for box in (live._prices, live._wanted, live._asked):
+        box.clear()
+    live.state.update(error=None, holiday=None, key_failed=None)
     for key in ("UPSTOX_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "STREAMLIT_PASSWORD"):
         monkeypatch.setattr(config, key, "")
 
