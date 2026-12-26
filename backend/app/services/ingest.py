@@ -1,0 +1,229 @@
+"""Fills the database: stock list, price history, daily files, financials. Safe to stop and restart."""
+import logging
+from datetime import date, datetime, timedelta
+
+from .. import config, db
+from ..analysis.repair import apply_breaks, find_breaks
+from ..providers import nse, yahoo
+
+log = logging.getLogger("ingest")
+GAP = 0.05  # an opening price this far from the previous close may be a split, so history is reloaded
+DELIVERY_DAYS = 45  # calendar days of daily files read on first setup, for delivery averages
+
+# What the update job is doing right now, shown on the Data status page.
+progress = {"running": False, "step": "", "done": 0, "total": 0, "error": None}
+
+
+def step(text: str, total: int = 0) -> None:
+    progress.update(step=text, done=0, total=total)
+    log.info("%s%s", text, f" ({total})" if total else "")
+
+
+def refresh_universe() -> None:
+    step("Reading the Nifty 500 list")
+    members, top = nse.index_members(500), {m["symbol"] for m in nse.index_members(50)}
+    with db.session() as con:
+        con.execute("UPDATE stocks SET active=0")
+        con.executemany(
+            "INSERT INTO stocks VALUES(:symbol,:name,:industry,:isin,:top,1) ON CONFLICT(symbol) DO UPDATE SET "
+            "name=excluded.name, industry=excluded.industry, isin=excluded.isin, in_nifty50=excluded.in_nifty50, active=1",
+            [{**m, "top": int(m["symbol"] in top)} for m in members])
+        db.set_setting(con, "universe_at", config.now_ist().date().isoformat())
+
+
+def active_symbols(con) -> list[str]:
+    return [r[0] for r in con.execute("SELECT symbol FROM stocks WHERE active=1 ORDER BY in_nifty50 DESC, symbol")]
+
+
+def save_history(con, symbol: str, bars: list[tuple], splits: list[tuple]) -> None:
+    now = config.now_ist()
+    if now.time() < config.NSE_READY:  # today's bar is still moving
+        bars = [b for b in bars if b[0] != now.date().isoformat()]
+    con.executemany(
+        "INSERT INTO prices(symbol,date,open,high,low,close,volume) VALUES(?,?,?,?,?,?,?) ON CONFLICT(symbol,date) "
+        "DO UPDATE SET open=excluded.open, high=excluded.high, low=excluded.low, close=excluded.close, volume=excluded.volume",
+        [(symbol, *b) for b in bars])
+    con.executemany("INSERT INTO splits(symbol,date,ratio) VALUES(?,?,?) ON CONFLICT(symbol,date) DO UPDATE SET "
+                    "ratio=excluded.ratio WHERE checked=0", [(symbol, *s) for s in splits])
+    if not symbol.startswith("^"):
+        repair(con, symbol, fresh=len(bars) > 1000)
+
+
+def repair(con, symbol: str, fresh: bool = False) -> None:
+    """Remove false jumps caused by demergers and missed splits. Safe to run again: once fixed, a gap is gone."""
+    bars = db.rows(con, "SELECT date, open, high, low, close, volume FROM prices WHERE symbol=? ORDER BY date", (symbol,))
+    splits = db.rows(con, "SELECT date, ratio FROM splits WHERE symbol=?", (symbol,))
+    breaks = find_breaks(bars, splits)
+    if fresh:
+        con.execute("DELETE FROM repairs WHERE symbol=?", (symbol,))
+    if breaks:
+        con.executemany("UPDATE prices SET open=:open, high=:high, low=:low, close=:close, volume=:volume WHERE symbol=:symbol AND date=:date",
+                        [{**b, "symbol": symbol} for b in apply_breaks(bars, breaks)])
+        con.executemany("INSERT OR REPLACE INTO repairs VALUES(?,?,?,?)", [(symbol, bars[i]["date"], f, why) for i, f, why in breaks])
+
+
+def _note(con, symbol, kind, error=None) -> None:
+    if error is None:
+        con.execute("INSERT OR REPLACE INTO fetches VALUES(?,?,?,NULL)", (symbol, kind, config.now_ist().isoformat()))
+    else:
+        con.execute("INSERT INTO fetches VALUES(?,?,NULL,?) ON CONFLICT(symbol,kind) DO UPDATE SET error=excluded.error",
+                    (symbol, kind, str(error)[:200]))
+
+
+def load_history(symbols: list[str], label="Loading 10 years of prices") -> int:
+    if not symbols:
+        return 0
+    step(label, len(symbols))
+    loaded = 0
+    for symbol in symbols:
+        try:
+            bars, splits = yahoo.history(symbol)
+            with db.session() as con:
+                save_history(con, symbol, bars, splits)
+                _note(con, symbol, "history", None if bars else "no prices found")
+            loaded += bool(bars)
+        except yahoo.RateLimited:
+            raise
+        except Exception as e:  # one bad stock must not stop the other 499
+            log.warning("history %s: %r", symbol, e)
+            with db.session() as con:
+                _note(con, symbol, "history", repr(e))
+        progress["done"] += 1
+    with db.session() as con:
+        db.mark_source(con, "history")
+    return loaded
+
+
+def load_financials(symbols: list[str]) -> int:
+    if not symbols:
+        return 0
+    step("Loading company results", len(symbols))
+    loaded = 0
+    for symbol in symbols:
+        try:
+            points = yahoo.fundamentals(symbol)
+            with db.session() as con:
+                if points:
+                    con.execute("DELETE FROM financials WHERE symbol=?", (symbol,))
+                    con.executemany("INSERT OR REPLACE INTO financials VALUES(?,?,?,?,?)", [(symbol, *p) for p in points])
+                _note(con, symbol, "financials", None if points else "no results found")
+            loaded += bool(points)
+        except yahoo.RateLimited:
+            raise
+        except Exception as e:
+            log.warning("financials %s: %r", symbol, e)
+            with db.session() as con:
+                _note(con, symbol, "financials", repr(e))
+        progress["done"] += 1
+    with db.session() as con:
+        db.mark_source(con, "financials")
+    return loaded
+
+
+def apply_daily(con, day: str, rows: dict[str, dict], symbols: list[str]) -> list[str]:
+    """Store one day's file. Returns stocks whose history should be reloaded because of a possible split.
+    A row that already exists only gets its delivery figure: older NSE prices are not split-adjusted."""
+    suspects = []
+    for symbol in symbols:
+        r = rows.get(symbol)
+        if not r:
+            continue
+        if con.execute("SELECT 1 FROM prices WHERE symbol=? AND date=?", (symbol, day)).fetchone():
+            con.execute("UPDATE prices SET delivery_pct=? WHERE symbol=? AND date=?", (r["delivery_pct"], symbol, day))
+            continue
+        before = db.value(con, "SELECT close FROM prices WHERE symbol=? AND date<? ORDER BY date DESC LIMIT 1", (symbol, day))
+        con.execute("INSERT INTO prices VALUES(?,?,?,?,?,?,?,?)", (
+            symbol, day, r["open"] or r["close"], r["high"] or r["close"], r["low"] or r["close"], r["close"],
+            r["volume"], r["delivery_pct"]))
+        if before and r["open"] and abs(r["open"] / before - 1) > GAP:
+            suspects.append(symbol)
+    return suspects
+
+
+def catch_up_daily() -> int:
+    """Read every daily file since the last one we have. Returns the number of new trading days."""
+    now = config.now_ist()
+    until = now.date() if now.time() >= config.NSE_READY else now.date() - timedelta(days=1)
+    with db.session() as con:
+        last, symbols = db.get_setting(con, "nse_last"), active_symbols(con)
+    day = date.fromisoformat(last) + timedelta(days=1) if last else until - timedelta(days=DELIVERY_DAYS)
+    step("Reading daily price files", max(0, (until - day).days + 1))
+    suspects, added = set(), 0
+    while day <= until:
+        files = nse.daily_file(day)
+        for found, rows in sorted((files or {}).items()):
+            if last and found <= last:
+                continue  # a holiday: NSE repeated an older file
+            with db.session() as con:
+                suspects.update(apply_daily(con, found, rows, symbols))
+                db.set_setting(con, "nse_last", found)
+            last, added = found, added + 1
+        # An answer without new prices means a holiday. Remember it, so we don't keep asking.
+        # For today, wait until late evening before deciding that.
+        if files is not None and (day < now.date() or now.hour >= 21):
+            with db.session() as con:
+                db.set_setting(con, "nse_checked", day.isoformat())
+        progress["done"] += 1
+        day += timedelta(days=1)
+    with db.session() as con:
+        db.mark_source(con, "daily", note=last)
+    if suspects:
+        load_history(sorted(suspects), "Checking stocks for splits")
+        with db.session() as con:
+            for symbol in suspects:
+                repair(con, symbol)  # also covers stocks that Yahoo does not have, or has not adjusted yet
+    return added
+
+
+def check_splits() -> int:
+    """Work out the true size of recent splits from NSE's own prices.
+
+    When a company gives a bonus and splits on the same day, Yahoo can record only part of it (Bosch, December
+    2026: Yahoo says 5, really 20). A wrong size gives a wrong share count, and so a wrong market value and P/E."""
+    with db.session() as con:
+        todo = db.rows(con, """SELECT sp.symbol, sp.date FROM splits sp JOIN stocks s ON s.symbol=sp.symbol AND s.active=1
+            WHERE sp.checked=0 AND sp.date > COALESCE((SELECT MAX(as_of) FROM financials f WHERE f.symbol=sp.symbol
+            AND f.metric='OrdinarySharesNumber'), '9999') ORDER BY sp.date DESC""")
+    if todo:
+        step("Checking recent splits", len(todo))
+    files, fixed = {}, 0
+    for x in todo:
+        if x["date"] not in files:
+            files[x["date"]] = (nse.daily_file(date.fromisoformat(x["date"])) or {}).get(x["date"], {})
+        raw = files[x["date"]].get(x["symbol"], {}).get("prev_close")
+        progress["done"] += 1
+        with db.session() as con:
+            before = db.value(con, "SELECT close FROM prices WHERE symbol=? AND date<? ORDER BY date DESC LIMIT 1", (x["symbol"], x["date"]))
+            if not raw or not before:
+                continue
+            ratio = raw / before  # everything the older price was divided by, so take out any later changes
+            for later in db.rows(con, "SELECT ratio FROM splits WHERE symbol=? AND date>?", (x["symbol"], x["date"])):
+                ratio /= later["ratio"]
+            for later in db.rows(con, "SELECT factor FROM repairs WHERE symbol=? AND date>?", (x["symbol"], x["date"])):
+                ratio *= later["factor"]
+            old = db.value(con, "SELECT ratio FROM splits WHERE symbol=? AND date=?", (x["symbol"], x["date"]))
+            fixed += abs(ratio / old - 1) > 0.02
+            con.execute("UPDATE splits SET ratio=?, checked=1 WHERE symbol=? AND date=?",
+                        (old if abs(ratio / old - 1) <= 0.02 else round(ratio, 4), x["symbol"], x["date"]))
+    return fixed
+
+
+def refresh_indices() -> None:
+    step("Reading Nifty values")
+    for code in (config.NIFTY50, config.NIFTY500):
+        with db.session() as con:
+            have = db.value(con, "SELECT COUNT(*) FROM prices WHERE symbol=?", (code,))
+        bars, _ = yahoo.history(code, "3mo" if have and have > 1000 else f"{config.HISTORY_YEARS}y")
+        with db.session() as con:
+            save_history(con, code, bars, [])
+
+
+def due(con, kind: str, days: int | None) -> list[str]:
+    """Active stocks never fetched, or last fetched more than `days` ago. Failures are retried after a day."""
+    now, out = config.now_ist(), []
+    seen = {r["symbol"]: r for r in db.rows(con, "SELECT * FROM fetches WHERE kind=?", (kind,))}
+    for symbol in active_symbols(con):
+        r = seen.get(symbol)
+        if r is None or (r["ok_at"] is None) or (days and now - datetime.fromisoformat(r["ok_at"]) > timedelta(days=days)):
+            out.append(symbol)
+    return out

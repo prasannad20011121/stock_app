@@ -1,0 +1,80 @@
+# Stock Analyser
+
+Scores the Nifty 500 stocks every evening and gives each one an indication, from **Strong** to **Avoid**, with the reasons for and against. It runs on your own computer and uses free data.
+
+> The indications come from fixed rules and free data. They can be wrong, and they are not investment advice.
+
+## Start
+
+1. Install [Python](https://www.python.org/downloads/) 3.11 or newer. Tick **Add python.exe to PATH** in the installer.
+2. Double-click `start.bat`. A browser page opens.
+3. The first time, the app loads 10 years of prices and the company results. This takes about 20 minutes. You can close it, and it carries on next time.
+
+**Downloaded from GitHub?** The built screens are not in the repository. Install [Node.js](https://nodejs.org/) and run this once before step 2:
+
+```
+cd frontend
+npm install
+npm run build
+```
+
+Keep the black window open while you use the app. Close it to stop. Prices update by themselves after 6:30 pm on trading days, or when you next start the app.
+
+## Optional: live prices and phone alerts
+
+Copy `.env.example` to a new file named `.env`, fill in what you want, and restart the app. **Never share your `.env` file.**
+
+**Live prices (Upstox, free).** Without this, the app shows closing prices.
+1. Open an Upstox account and go to its [Developer Apps page](https://upstox.com/developer/api-documentation/analytics-token/).
+2. On the **Analytics** tab, press **Generate Token**. The key is read-only, cannot place orders, and lasts one year.
+3. Put it in `.env` as `UPSTOX_TOKEN=`.
+
+Upstox does not allow its prices to be shown to other people, even for free. Everyone needs their own key.
+
+**Phone alerts (Telegram, free).**
+1. In Telegram, message **@BotFather**, send `/newbot`, and follow the steps. Put the token in `.env` as `TELEGRAM_BOT_TOKEN=`.
+2. Send any message to your new bot. Then open `https://api.telegram.org/bot<your token>/getUpdates` in a browser and copy the number after `"chat":{"id":`. Put it in `.env` as `TELEGRAM_CHAT_ID=`.
+3. Restart the app and press **Send a test message** on the Watchlist page.
+
+Alerts are sent only while the app is running.
+
+## How the indication is made
+
+| Score | Share | What it looks at |
+|---|---|---|
+| Momentum | 40% | 50 and 200-day averages, 3, 6 and 12-month return against the Nifty 500, RSI, MACD, distance from the year high, volume on rising days |
+| Quality | 35% | ROE, ROCE, debt, interest cover, cash behind the profit, 3-year growth. Banks and lenders: ROE, return on assets, growth and own capital |
+| Valuation | 25% | P/E and P/B ranked inside the same industry. A company making a loss is never "cheap" |
+
+- **Strong** 70 or more, **Positive** 55, **Neutral** 40, **Weak** 25, **Avoid** below that.
+- A company with Quality below 35 is never better than Neutral. A stock below its 200-day average is never Strong.
+- The score must pass a line by 2 points before the indication changes.
+- You can change the shares on the Data status page.
+
+## Good to know
+
+- **Backtest:** it tests only the Momentum score, on today's Nifty 500 list. Many of these stocks are in the list *because* they rose, so results look much better than real life. Compare with the "Same stocks, all held" line, not only with the Nifty.
+- **Company results** come from Yahoo Finance. Some are late, and some ratios differ a little from other sites, which leave out one-off gains. The stock page says when results are old.
+- **First 30 days of history** use today's company results, because older ones have no publish dates.
+- **Free sources can change.** If NSE or Yahoo blocks or changes something, the app keeps the saved data and shows the problem on the Data status page.
+- **Sharing:** keep it for personal use. Charging people, taking referral money or making it public may need SEBI registration and a data licence.
+
+## Give it to a friend
+
+Double-click `package.bat`, and send them `release/stock-analyser.zip`. It has no keys and none of your data. They unzip it and follow **Start** above.
+
+## For developers
+
+```
+backend/app/providers   NSE, Yahoo, Google News, Upstox, Telegram
+backend/app/analysis    indicators, scores, indication, backtest, price repair (no database or internet)
+backend/app/services    loading, scoring, screener, alerts, live prices, background jobs
+backend/app/api         what the screens call
+frontend/src            React screens
+```
+
+- Tests: `cd backend`, then `..\.venv\Scripts\python -m pytest` (install `pytest` first).
+- Screens with live reload: start the app, then `npm run dev` in `frontend` and open port 5173.
+- If you change a score formula, raise `FORMULA` in `services/scoring.py`.
+
+Charts use [Lightweight Charts](https://www.tradingview.com/lightweight-charts/) by TradingView (Apache 2.0).

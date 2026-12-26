@@ -1,0 +1,40 @@
+"""Paths and private settings. Keys are read from .env and never leave this process."""
+import os
+from datetime import datetime, time, timedelta, timezone
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT / ".env")
+
+DATA_DIR = Path(os.getenv("STOCK_DATA_DIR") or ROOT / "data")
+DB_PATH = DATA_DIR / "stocks.db"
+FRONTEND_DIST = ROOT / "frontend" / "dist"
+
+HOST = "127.0.0.1"  # this computer only: the app has no login
+PORT = int(os.getenv("PORT") or 8000)
+
+UPSTOX_TOKEN = (os.getenv("UPSTOX_TOKEN") or "").strip()
+TELEGRAM_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+TELEGRAM_CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
+
+USER_AGENT = "StockAnalyser/1.0 (personal use)"
+IST = timezone(timedelta(hours=5, minutes=30))
+
+HISTORY_YEARS = 10
+YAHOO_DELAY = 1.0  # seconds between requests, to stay polite
+NSE_READY = time(18, 30)  # the daily file is normally out by now
+MARKET_OPEN, MARKET_CLOSE = time(9, 15), time(15, 30)
+
+NIFTY50, NIFTY500 = "^NSEI", "^CRSLDX"
+DEFAULT_WEIGHTS = {"momentum": 40, "quality": 35, "valuation": 25}
+
+
+def now_ist() -> datetime:
+    return datetime.now(IST)
+
+
+def market_is_open(moment: datetime | None = None) -> bool:
+    moment = moment or now_ist()
+    return moment.weekday() < 5 and MARKET_OPEN <= moment.time() <= MARKET_CLOSE

@@ -1,0 +1,11 @@
+.env
+.venv/
+data/
+node_modules/
+frontend/dist/
+release/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vite/
+*.log

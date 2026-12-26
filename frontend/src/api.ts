@@ -1,0 +1,95 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+export type Level = 'Strong' | 'Positive' | 'Neutral' | 'Weak' | 'Avoid'
+export type Indication = Level | 'Not enough data'
+type N = number | null
+
+export interface Brief {
+  symbol: string; name: string; industry: string; price: N; change_pct: N; quality: N; valuation: N; momentum: N
+  overall: N; indication: Indication; pe: N; roe: N; rsi: N; spark: number[] | null; market_cap: N
+}
+export interface Mover { symbol: string; name: string; price: N; change_pct: number }
+export interface Dashboard {
+  ready: boolean; date: string
+  markets: { name: string; value: number; change_pct: number; line: { date: string; close: number }[] }[]
+  up: number; down: number; same: number; total: number; levels: Record<Level, number>; no_data: number; top: Brief[]
+  changed: { symbol: string; name: string; was: Level; now: Level }[]; compared_with: string
+  gainers: Mover[]; losers: Mover[]; industries: { name: string; change_pct: number; count: number }[]
+}
+export type Results = { date: string } & Record<string, number | string | undefined>
+export interface Stock extends Omit<Brief, 'spark'> {
+  date: string; pb: N; roce: N; debt_equity: N; roa: N; equity_assets: N; interest_cover: N; lender: boolean; loss: boolean
+  peer_pe: N; peer_pb: N; peer_roe: N; peer_roce: N; peer_debt_equity: N; low52: N; high52: N; sma200: N; sales_yoy: N; profit_yoy: N
+  profit_basis: string; results_date: string | null; results_old: boolean; converted: boolean; for: string[]; against: string[]
+  since: string | null; since_is_start: boolean; quarters: Results[]; years: Results[]; watching: boolean
+}
+export interface Bar { date: string; open: number; high: number; low: number; close: number; volume: N; sma50: N; sma200: N }
+export interface News { title: string; source: string; link: string; published: string | null }
+export interface Rule { field: string; op: string; value: number | string }
+export interface ScreenerSetup {
+  fields: { key: string; label: string; group: string; unit: string }[]
+  presets: { id: string; name: string; icon: string; rules: Rule[]; count: number }[]
+  saved: { id: number; name: string; rules: Rule[] }[]
+}
+export interface TestParams { buy: number; sell: number; start_year: number; end_year: number; slots: number; cost: number }
+export interface TestSummary {
+  final: number; market_final: number; cagr: number; market_cagr: number; worst_fall: number; market_worst_fall: number
+  trades: number; wins: number; win_rate: N; avg_days: N; avg_return: N; open_positions: number; invested_pct: number
+  list_final: number; list_cagr: number; list_worst_fall: number
+}
+export interface TestResult {
+  id: number; created_at: string; params: TestParams; from: string; to: string; summary: TestSummary
+  years: { year: number; rule: number; market: number; list: number }[]
+  curve: { date: string; rule: number; market: number; list: number; rule_fall: number; market_fall: number }[]
+  trades: { symbol: string; name: string; bought: string; sold: string; return_pct: number; days: number }[]
+}
+export interface TestSetup {
+  first_year: N; last_year: N; past: { id: number; created_at: string; params: TestParams; summary: TestSummary }[]
+}
+export interface Watched extends Brief { note: string; was: Indication | null }
+export interface AlertRule { id: number; kind: 'indication' | 'price_above' | 'price_below'; symbol: string | null; name: string | null; level: N; enabled: number }
+export interface SentAlert { id: number; sent_at: string; symbol: string; name: string | null; title: string; message: string; tone: string; delivery: string }
+export interface Source { ok_at: string | null; error: string | null; on?: boolean }
+export interface Named { symbol: string; name: string }
+export interface Status {
+  prices_date: string | null; market_open: boolean; unread_alerts: number
+  update: { running: boolean; step: string; done: number; total: number; error: string | null }
+  sources: Record<'daily' | 'history' | 'financials' | 'news' | 'live' | 'telegram', Source>
+  health: { total: number; rated: number; old_results: Named[]; no_results: Named[]; repaired: Named[] }
+  weights: Weights
+}
+export interface Weights { momentum: number; quality: number; valuation: number }
+export interface Live { enabled: boolean; market_open: boolean; error: string | null; prices: Record<string, { price: number; change_pct: N }> }
+
+export async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  let r: Response
+  try {
+    r = await fetch('/api' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+  } catch {
+    throw new Error('The app is not running. Start it again with start.bat.')
+  }
+  const data = await r.json().catch(() => null)
+  if (!r.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Something in the form is not right. Check the numbers and try again.')
+  return data as T
+}
+
+export const useGet = <T,>(path: string | null, every?: number) =>
+  useQuery({ queryKey: [path], queryFn: () => call<T>(path!), enabled: path !== null, refetchInterval: every, placeholderData: keepPreviousData })
+
+/** Runs a change, then refreshes whatever is on screen. */
+export function useChange<V = void, T = unknown>(run: (v: V) => Promise<T>) {
+  const client = useQueryClient()
+  return useMutation({ mutationFn: run, onSuccess: () => client.invalidateQueries() })
+}
+
+export const useStatus = () => useQuery({
+  queryKey: ['/status'], queryFn: () => call<Status>('/status'), refetchInterval: (q) => (q.state.data?.update.running ? 2000 : 20000),
+})
+
+export function useLive(symbols: string[]) {
+  const list = [...symbols].sort().join(',')
+  return useQuery({
+    queryKey: ['live', list], queryFn: () => call<Live>('/live?symbols=' + encodeURIComponent(list)), enabled: list !== '', placeholderData: keepPreviousData,
+    refetchInterval: (q) => (q.state.data?.enabled && q.state.data.market_open ? 5000 : 60000),
+  }).data
+}

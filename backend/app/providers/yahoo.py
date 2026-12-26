@@ -1,0 +1,125 @@
+"""Yahoo Finance: long price history (already adjusted for splits) and company financials."""
+import time
+from datetime import datetime
+
+import httpx
+
+from .. import config
+
+CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
+FUNDAMENTALS = "https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{}"
+
+# "TotalRevenue" comes back empty for Indian companies, so OperatingRevenue is used instead.
+ANNUAL = ["OperatingRevenue", "NetIncome", "EBIT", "OperatingIncome", "InterestExpense", "TotalAssets",
+          "CurrentLiabilities", "CurrentAssets", "StockholdersEquity", "TangibleBookValue", "TotalDebt", "OperatingCashFlow",
+          "FreeCashFlow", "OrdinarySharesNumber"]
+QUARTERLY = ["OperatingRevenue", "NetIncome", "OrdinarySharesNumber"]
+
+
+class RateLimited(Exception):
+    pass
+
+
+class NotFound(Exception):
+    pass
+
+
+_client = httpx.Client(headers={"User-Agent": config.USER_AGENT}, timeout=30, follow_redirects=True)
+_last = 0.0
+
+
+def ticker(symbol: str) -> str:
+    return symbol if symbol.startswith("^") else f"{symbol}.NS"
+
+
+def _get(url: str, params: dict) -> dict:
+    global _last
+    for attempt in range(4):
+        wait = _last + config.YAHOO_DELAY - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _last = time.monotonic()
+        try:
+            r = _client.get(url, params=params)
+        except httpx.TransportError:
+            if attempt == 3:
+                raise
+            time.sleep(3 * (attempt + 1))
+            continue
+        if r.status_code == 404:
+            raise NotFound(url.rsplit("/", 1)[-1])
+        if r.status_code == 429 or r.status_code >= 500:
+            time.sleep([5, 30, 90, 0][attempt])
+            continue
+        r.raise_for_status()
+        return r.json()
+    raise RateLimited("Yahoo is asking us to slow down. The rest will load later.")
+
+
+def parse_chart(payload: dict, needs_volume: bool = True) -> tuple[list[tuple], list[tuple]]:
+    """Returns ([(date, open, high, low, close, volume)], [(date, split ratio)])."""
+    result = payload["chart"]["result"][0]
+    stamps = result.get("timestamp") or []
+    if not stamps:
+        return [], []
+    quote = result["indicators"]["quote"][0]
+    is_index = result["meta"].get("instrumentType") == "INDEX"
+    day = lambda ts: datetime.fromtimestamp(ts, config.IST).date().isoformat()
+    bars = {}
+    for i, ts in enumerate(stamps):
+        o, h, l, c, v = (quote[k][i] for k in ("open", "high", "low", "close", "volume"))
+        if not c or c <= 0:
+            continue
+        if needs_volume and not is_index and not v:
+            continue  # a bar with no trades is a holiday that Yahoo filled in
+        o = o or c
+        bars[day(ts)] = (day(ts), o, max(h or c, o, c), min(l or c, o, c), c, v or 0)
+    splits = [(day(s["date"]), s["numerator"] / s["denominator"])
+              for s in (result.get("events", {}).get("splits") or {}).values() if s.get("denominator")]
+    return list(bars.values()), splits
+
+
+def history(symbol: str, span: str = f"{config.HISTORY_YEARS}y"):
+    return parse_chart(_get(CHART.format(ticker(symbol)), {"range": span, "interval": "1d", "events": "split"}))
+
+
+def parse_fundamentals(payload: dict) -> list[tuple]:
+    """Returns [(period 'A' or 'Q', date, metric, value, currency)]."""
+    out = []
+    for block in payload["timeseries"].get("result") or []:
+        kind = block["meta"]["type"][0]
+        period, metric = ("A", kind[6:]) if kind.startswith("annual") else ("Q", kind[9:])
+        for point in block.get(kind) or []:
+            if point and point.get("reportedValue", {}).get("raw") is not None:
+                money = "" if metric == "OrdinarySharesNumber" else point.get("currencyCode") or "INR"
+                out.append((period, point["asOfDate"], metric, float(point["reportedValue"]["raw"]), money))
+    return out
+
+
+def in_rupees(points: list[tuple], rate_for) -> list[tuple]:
+    """A few companies, such as Infosys, report in dollars. Everything is converted at one rate, so growth and
+    ratios stay right. If only some figures are in another currency, those are left out: mixing gives nonsense."""
+    kinds = {p[4] for p in points if p[4]}
+    if "INR" in kinds or not kinds:
+        return [p[:4] for p in points if p[4] in ("", "INR")]
+    if len(kinds) > 1:
+        return []
+    rate = rate_for(kinds.pop())
+    return [(*p[:3], p[3] * rate if p[4] else p[3]) for p in points] + [("A", max(p[1] for p in points), "ExchangeRate", rate)]
+
+
+_rates: dict[str, float] = {}
+
+
+def exchange_rate(currency: str) -> float:
+    if currency not in _rates:
+        bars, _ = parse_chart(_get(CHART.format(f"{currency}INR=X"), {"range": "5d", "interval": "1d"}), needs_volume=False)
+        _rates[currency] = bars[-1][4]
+    return _rates[currency]
+
+
+def fundamentals(symbol: str) -> list[tuple]:
+    name = ticker(symbol)
+    types = ["annual" + m for m in ANNUAL] + ["quarterly" + m for m in QUARTERLY]
+    return in_rupees(parse_fundamentals(_get(FUNDAMENTALS.format(name), {
+        "symbol": name, "type": ",".join(types), "period1": 1420070400, "period2": int(time.time()) + 86400})), exchange_rate)

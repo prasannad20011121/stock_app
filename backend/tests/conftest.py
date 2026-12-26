@@ -1,0 +1,42 @@
+import httpx
+import pytest
+
+from app import config, db
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    """Tests never touch the internet, and never use real keys."""
+    def blocked(*a, **k):
+        raise AssertionError("a test tried to use the internet")
+    monkeypatch.setattr(httpx, "get", blocked)
+    monkeypatch.setattr(httpx, "post", blocked)
+    for key in ("UPSTOX_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+        monkeypatch.setattr(config, key, "")
+
+
+@pytest.fixture
+def store(tmp_path, monkeypatch):
+    """A fresh, empty database."""
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
+    db.init()
+    return db
+
+
+def add_stock(symbol="KOTAKBANK", industry="Financial Services", isin="INE237A01036"):
+    with db.session() as con:
+        con.execute("INSERT INTO stocks VALUES(?,?,?,?,0,1)", (symbol, symbol.title() + " Ltd.", industry, isin))
+
+
+def add_prices(symbol, closes, start="2025-01-01", volume=1e6):
+    from datetime import date, timedelta
+    day, rows = date.fromisoformat(start), []
+    for c in closes:
+        while day.weekday() >= 5:
+            day += timedelta(days=1)
+        rows.append((symbol, day.isoformat(), c, c * 1.01, c * 0.99, c, volume, 50.0))
+        day += timedelta(days=1)
+    with db.session() as con:
+        con.executemany("INSERT INTO prices VALUES(?,?,?,?,?,?,?,?)", rows)
+    return [r[1] for r in rows]
