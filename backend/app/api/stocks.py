@@ -16,10 +16,11 @@ RANGES = {"1M": 31, "6M": 183, "1Y": 366, "5Y": 1827, "10Y": 3660}
 
 
 @router.get("/dashboard")
-def dashboard(period: Literal["today", "week", "month"] = "today"):
+def dashboard(period: Literal["today", "week", "month"] = "today", stocks: Literal["nifty500", "all"] = "nifty500"):
+    everything = stocks == "all"
     column, back = PERIODS[period]
     with db.session() as con:
-        stocks = scoring.snapshots(con)
+        stocks = [m for m in scoring.snapshots(con) if everything or m["in_nifty500"]]
         if not stocks:
             return {"ready": False}
         markets = []
@@ -40,6 +41,8 @@ def dashboard(period: Literal["today", "week", "month"] = "today"):
     groups: dict[str, list] = {}
     for m in moved:
         groups.setdefault(m["industry"], []).append(m[column])
+    # shares that hardly trade can jump on a handful of orders, so they are left out of the biggest movers
+    real = [m for m in moved if not m["thin"]]
     mover = lambda m: {"symbol": m["symbol"], "name": m["name"], "price": m["price"], "change_pct": m[column]}
     return {
         "ready": True, "date": max(m["date"] for m in stocks), "markets": markets,
@@ -48,7 +51,7 @@ def dashboard(period: Literal["today", "week", "month"] = "today"):
         "levels": {k: sum(m["indication"] == k for m in rated) for k in LEVELS}, "no_data": len(stocks) - len(rated),
         "top": [brief(m) for m in sorted(rated, key=lambda m: (LEVELS.index(m["indication"]), -m["overall"]))[:4]],
         "changed": changed, "compared_with": then,
-        "gainers": [mover(m) for m in moved[:5]], "losers": [mover(m) for m in moved[::-1][:5]],
+        "gainers": [mover(m) for m in real[:5]], "losers": [mover(m) for m in real[::-1][:5]],
         "industries": sorted(({"name": k, "change_pct": sum(v) / len(v), "count": len(v)} for k, v in groups.items()),
                              key=lambda g: -g["change_pct"]),
     }
@@ -60,9 +63,9 @@ def search(q: str = Query("", max_length=60)):
     if not text:
         return []
     with db.session() as con:
-        stocks = db.rows(con, "SELECT symbol, name, industry FROM stocks WHERE active=1")
+        stocks = db.rows(con, "SELECT symbol, name, industry, in_nifty500 FROM stocks WHERE active=1")
     hits = [s for s in stocks if text in s["name"].lower() or text in s["symbol"].lower()]
-    return sorted(hits, key=lambda s: (not s["symbol"].lower().startswith(text), not s["name"].lower().startswith(text), s["name"]))[:8]
+    return sorted(hits, key=lambda s: (s["symbol"].lower() != text, not s["symbol"].lower().startswith(text) and not s["name"].lower().startswith(text), not s["in_nifty500"], s["name"]))[:8]
 
 
 @router.get("/stocks/{symbol}")

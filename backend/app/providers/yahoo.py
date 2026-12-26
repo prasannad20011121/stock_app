@@ -118,6 +118,16 @@ def exchange_rate(currency: str) -> float:
     return _rates[currency]
 
 
+def industry(symbol: str) -> tuple[str | None, str | None]:
+    """Yahoo's (sector, industry) for a company."""
+    name = ticker(symbol)
+    found = _get("https://query1.finance.yahoo.com/v1/finance/search", {"q": name, "quotesCount": 5, "newsCount": 0}).get("quotes") or []
+    hit = next((x for x in found if x.get("symbol") == name), None)
+    if not hit or not hit.get("sector"):
+        raise NotFound(name)
+    return hit.get("sector"), hit.get("industry")
+
+
 def fundamentals(symbol: str) -> list[tuple]:
     name = ticker(symbol)
     types = ["annual" + m for m in ANNUAL] + ["quarterly" + m for m in QUARTERLY]

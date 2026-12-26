@@ -104,7 +104,7 @@ class Rule(BaseModel):
 
 class Rules(BaseModel):
     rules: list[Rule] = Field(max_length=15)
-    group: Literal["all", "nifty50", "banks", "it"] = "all"
+    group: Literal["all", "nifty500", "nifty50", "banks", "it"] = "all"
 
 
 class NewScreen(BaseModel):
@@ -122,12 +122,12 @@ def _checked(rules: list[Rule]) -> list[dict]:
 
 
 @router.get("/screener")
-def screener_setup():
+def screener_setup(group: Literal["all", "nifty500", "nifty50", "banks", "it"] = "all"):
     with db.session() as con:
         stocks = scoring.snapshots(con)
         saved = [{**s, "rules": json.loads(s["rules"])} for s in db.rows(con, "SELECT * FROM screens ORDER BY id")]
     return {"fields": [{"key": k, "label": f[0], "group": f[1], "unit": f[2]} for k, f in screener.FIELDS.items()],
-            "presets": [{**p, "count": len(screener.run(stocks, p["rules"]))} for p in screener.PRESETS], "saved": saved}
+            "presets": [{**p, "count": len(screener.run(stocks, p["rules"], group))} for p in screener.PRESETS], "saved": saved}
 
 
 @router.post("/screener/run")

@@ -32,7 +32,7 @@ def store(tmp_path, monkeypatch):
 
 def add_stock(symbol="KOTAKBANK", industry="Financial Services", isin="INE237A01036"):
     with db.session() as con:
-        con.execute("INSERT INTO stocks VALUES(?,?,?,?,0,1)", (symbol, symbol.title() + " Ltd.", industry, isin))
+        con.execute("INSERT INTO stocks(symbol,name,industry,isin) VALUES(?,?,?,?)", (symbol, symbol.title() + " Ltd.", industry, isin))
 
 
 def add_prices(symbol, closes, start="2025-01-01", volume=1e6):

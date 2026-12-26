@@ -16,6 +16,7 @@ HOST = "127.0.0.1"  # this computer only: the app has no login
 PORT = int(os.getenv("PORT") or 8000)
 
 UPSTOX_TOKEN = (os.getenv("UPSTOX_TOKEN") or "").strip()
+ALL_STOCKS = (os.getenv("STOCKS") or "all").strip().lower() != "nifty500"
 NSE_LIVE = (os.getenv("NSE_LIVE") or "on").strip().lower() not in ("off", "no", "0", "false")
 TELEGRAM_BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
 TELEGRAM_CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()

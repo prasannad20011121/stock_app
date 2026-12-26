@@ -3,7 +3,7 @@ from datetime import date, datetime
 from app import config
 from app.analysis.repair import apply_breaks, find_breaks
 from app.providers import nse, yahoo
-from app.services import ingest, jobs
+from app.services import ingest, jobs, scoring
 
 from .conftest import add_prices, add_stock
 
@@ -113,7 +113,9 @@ def test_app_does_not_keep_asking_on_a_holiday(store, monkeypatch):
     with store.session() as con:
         store.set_setting(con, "nse_last", "2026-12-24")
         con.execute("INSERT INTO snapshots VALUES('KOTAKBANK','2026-12-24','{}')")
-        con.execute("INSERT INTO fetches VALUES('KOTAKBANK','financials','2026-12-24T10:00:00+05:30',NULL)")
+        con.execute("INSERT INTO fetches(symbol,kind,ok_at) VALUES('KOTAKBANK','financials','2026-12-24T10:00:00+05:30')")
+        store.set_setting(con, "universe_all", config.ALL_STOCKS)
+        store.set_setting(con, "formula", scoring.FORMULA)
     assert jobs.behind()
     assert ingest.catch_up_daily() == 0
     assert not jobs.behind()

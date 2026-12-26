@@ -1,6 +1,7 @@
-"""NSE's free public files: the Nifty 500 list and the end-of-day price file."""
+"""NSE's free public files: the lists of stocks and the end-of-day price file."""
 import csv
 import io
+import zipfile
 from datetime import date, datetime
 
 import httpx
@@ -9,7 +10,9 @@ from .. import config
 
 BASE = "https://nsearchives.nseindia.com"
 DAILY = BASE + "/products/content/sec_bhavdata_full_{:%d%m%Y}.csv"
-LISTS = {500: BASE + "/content/indices/ind_nifty500list.csv", 50: BASE + "/content/indices/ind_nifty50list.csv"}
+REPORTS = BASE + "/archives/equities/bhavcopy/pr/PR{:%d%m%y}.zip"
+EVERY = BASE + "/content/equities/EQUITY_L.csv"
+LISTS = {750: BASE + "/content/indices/ind_niftytotalmarket_list.csv", 500: BASE + "/content/indices/ind_nifty500list.csv", 50: BASE + "/content/indices/ind_nifty50list.csv"}
 SERIES = ("EQ", "BE", "BZ")  # normal, trade-to-trade and restricted shares, in order of preference
 
 
@@ -26,6 +29,20 @@ def index_members(size: int) -> list[dict]:
              if x.get("Symbol") and not x["Symbol"].strip().upper().startswith("DUMMY")]
     if len(found) < size * 0.9:
         raise ValueError(f"NSE's Nifty {size} list looks wrong: only {len(found)} companies")
+    return found
+
+
+def all_listed() -> list[dict]:
+    """Every share on NSE's main board. Its separate market for very small companies (SME) is not included."""
+    r = _get(EVERY)
+    r.raise_for_status()
+    found = []
+    for raw in csv.DictReader(io.StringIO(r.text.lstrip("\ufeff"))):
+        x = {(k or "").strip(): (v or "").strip() for k, v in raw.items() if isinstance(v, str)}
+        if x.get("SYMBOL") and x.get("SERIES") in SERIES:
+            found.append({"symbol": x["SYMBOL"], "name": x["NAME OF COMPANY"], "isin": x["ISIN NUMBER"], "series": x["SERIES"]})
+    if len(found) < 1500:
+        raise ValueError(f"NSE's full list looks wrong: only {len(found)} companies")
     return found
 
 
@@ -56,6 +73,33 @@ def parse_daily(text: str) -> dict[str, dict]:
             "high": _num(row["HIGH_PRICE"]), "low": _num(row["LOW_PRICE"]), "close": close,
             "volume": _num(row["TTL_TRD_QNTY"]), "delivery_pct": _num(row["DELIV_PER"])}
     return out
+
+
+def parse_shares(text: str) -> dict[str, tuple[str, float]]:
+    """{symbol: (date, number of shares)} from NSE's daily market value file."""
+    out = {}
+    for raw in csv.DictReader(io.StringIO(text)):
+        x = {(k or "").strip(): (v or "").strip() for k, v in raw.items() if isinstance(v, str)}
+        count = _num(x.get("Issue Size"))
+        if x.get("Series") in SERIES and count and count > 0:
+            out[x["Symbol"]] = (datetime.strptime(x["Trade Date"].title(), "%d %b %Y").date().isoformat(), count)
+    return out
+
+
+def share_counts(day: date) -> dict[str, tuple[str, float]]:
+    """How many shares each company has, straight from NSE. Yahoo's counts can be wrong after a split or bonus."""
+    r = _get(REPORTS.format(day))
+    r.raise_for_status()
+    if len(r.content) > 20_000_000:
+        raise ValueError("NSE's daily report is far larger than expected")
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        name = next((n for n in z.namelist() if n.lower().startswith("mcap")), None)
+        if not name or z.getinfo(name).file_size > 20_000_000:
+            raise ValueError("NSE's daily report has no market value file")
+        found = parse_shares(z.read(name).decode("utf-8", "replace"))
+    if len(found) < 1500:
+        raise ValueError(f"NSE's market value file looks wrong: only {len(found)} companies")
+    return found
 
 
 def daily_file(day: date) -> dict[str, dict] | None:

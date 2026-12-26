@@ -10,6 +10,7 @@ from . import alerts, ingest, publish, scoring
 
 log = logging.getLogger("jobs")
 _busy = threading.Lock()
+_looked = {"at": float("-inf")}  # when the daily file was last asked for
 RETRY = 15 * 60  # seconds between tries while waiting for today's file
 
 
@@ -20,16 +21,18 @@ def update() -> bool:
     ingest.progress.update(running=True, error=None)
     try:
         with db.session() as con:
-            read = db.get_setting(con, "universe_at")
-        if not read or (config.now_ist().date() - date.fromisoformat(read)).days >= 7:
+            read, everything = db.get_setting(con, "universe_at"), db.get_setting(con, "universe_all")
+        if not read or everything != config.ALL_STOCKS or (config.now_ist().date() - date.fromisoformat(read)).days >= 7:
             ingest.refresh_universe()
         with db.session() as con:
-            missing = ingest.due(con, "history", None)
+            missing = ingest.due(con, "history", None, core=True)
         ingest.refresh_indices()
         ingest.load_history(missing)
         new_days = ingest.catch_up_daily()
+        _looked["at"] = time.monotonic()
+        ingest.refresh_shares()
         with db.session() as con:
-            stale = ingest.due(con, "financials", 7)
+            stale = ingest.due(con, "financials", 7, core=True)
             never = db.value(con, "SELECT COUNT(*) FROM snapshots") == 0
         if stale and not never:
             _score(new_days)  # show new prices first; company results take a few minutes
@@ -37,6 +40,7 @@ def update() -> bool:
         ingest.load_financials(stale)
         ingest.check_splits()
         _score(new_days)
+        _smaller_companies()
         ingest.step("")
     except Exception as e:
         log.exception("update failed")
@@ -48,6 +52,34 @@ def update() -> bool:
         ingest.progress["running"] = False
         _busy.release()
     return True
+
+
+SHOW_EVERY = 300  # smaller companies appear in the app in groups of this many
+
+
+def _smaller_companies() -> None:
+    """Load the stocks outside the Nifty 500, which takes a while the first time. The evening update goes first:
+    this stops when a new daily file is due, and carries on afterwards from where it was."""
+    while True:
+        with db.session() as con:
+            need = ingest.rest_due(con)
+        if not need:
+            break
+        done = ingest.load_rest(need, lambda n: n % SHOW_EVERY == 0 or (n % 10 == 0 and _prices_first()))
+        with db.session() as con:
+            db.mark_source(con, "history")
+            db.mark_source(con, "financials")
+            left = ingest.rest_due(con)
+        ingest.check_splits()
+        ingest.step("Working out scores")
+        scoring.recompute(fill=not left)
+        if _prices_first() or not done:
+            return
+
+
+def _prices_first() -> bool:
+    """True when it is time to ask NSE for a new daily file again."""
+    return time.monotonic() - _looked["at"] >= RETRY and prices_behind()
 
 
 def _score(new_days: int) -> None:
@@ -67,19 +99,30 @@ def start_update() -> bool:
     return True
 
 
-def behind() -> bool:
-    """True when a newer daily file should exist, or something was never loaded."""
+def prices_behind() -> bool:
+    """True when a newer daily file should exist."""
     now = config.now_ist()
     with db.session() as con:
         last = db.get_setting(con, "nse_last")
-        if not last or not db.value(con, "SELECT COUNT(*) FROM snapshots"):
+        if not last:
             return True
         seen = max(last, db.get_setting(con, "nse_checked", last))
-        old = ingest.due(con, "financials", 7)
     expected = now.date() if now.time() >= config.NSE_READY else now.date() - timedelta(days=1)
     while expected.weekday() >= 5:
         expected -= timedelta(days=1)
-    return seen < expected.isoformat() or len(old) > 25
+    return seen < expected.isoformat()
+
+
+def behind() -> bool:
+    """True when there is anything to load."""
+    if prices_behind():
+        return True
+    with db.session() as con:
+        if db.get_setting(con, "formula") != scoring.FORMULA:  # a new version of the app: work out every score again
+            return True
+        if not db.value(con, "SELECT COUNT(*) FROM snapshots") or db.get_setting(con, "universe_all", False) != config.ALL_STOCKS:
+            return True
+        return len(ingest.due(con, "financials", 7, core=True)) > 25 or bool(ingest.rest_due(con))
 
 
 def loop(stop: threading.Event) -> None:

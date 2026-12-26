@@ -26,7 +26,7 @@ export function StockPage() {
     {tabs}
     <section className="card hero stock-hero">
       <div>
-        <h1>{company(s.name)}</h1><div className="lab">NSE: {s.symbol} · {industry(s.industry)}</div>
+        <h1>{company(s.name)}</h1><div className="lab">NSE: {s.symbol} · {industry(s.industry)}{!s.in_nifty500 && ' · Smaller company, outside the Nifty 500'}</div>
         <div className="big" style={{ fontSize: 44, marginTop: 12 }}>{rupees(price)}</div>
         <div className="row" style={{ fontSize: 18, marginTop: 2 }}><Change value={change} />{quote && live ? <span className={`live ${live.market_open ? '' : 'off'}`} title={live.source === 'nse' ? 'From NSE, about 1 to 3 minutes behind the market' : undefined}>{!live.market_open ? `Last price today, ${clock(quote.time)}` : live.source === 'upstox' ? 'Live' : `NSE price at ${clock(quote.time)}`}</span> : <span className="live off">Closing price, {day(s.date, false)}</span>}</div>
         <div className="range"><div style={{ width: `${spot}%` }} /><i style={{ left: `${spot}%` }} /></div>
@@ -67,6 +67,8 @@ export function StockPage() {
 /** Says when a limit, and not the score alone, decided the indication. */
 function capped(s: Stock) {
   if (s.overall === null) return ''
+  const held = s.thin ? 'it hardly trades' : s.series === 'BZ' ? 'NSE has put it in its BZ group' : s.momentum === null ? 'it has too little price history' : s.quality === null ? 'its company results are missing' : s.one_time || s.odd_year ? 'its profit looks like a one-time gain' : null
+  if (held && s.overall >= 55 && s.indication === 'Neutral') return `Held at Neutral because ${held}. `
   if (s.quality !== null && s.quality < 35 && s.overall >= 55) return 'Held at Neutral because its Quality score is below 35. '
   if (s.overall >= 70 && s.indication === 'Positive' && s.price !== null && s.sma200 !== null && s.price < s.sma200) return 'Held at Positive because the price is below its 200-day average. '
   const plain = ['Strong', 'Positive', 'Neutral', 'Weak'][[70, 55, 40, 25].findIndex((cut) => s.overall! >= cut)] ?? 'Avoid'

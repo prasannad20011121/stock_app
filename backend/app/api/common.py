@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from .. import db
 from ..services import scoring
 
-NOT_FOUND = "That stock is not in the Nifty 500 list"
+NOT_FOUND = "That stock is not in the app's list of NSE stocks"
 
 
 def known(con, symbol: str) -> str:
@@ -16,7 +16,7 @@ def known(con, symbol: str) -> str:
 def brief(m: dict) -> dict:
     """The fields that lists and tables need."""
     keys = ("symbol", "name", "industry", "price", "change_pct", "quality", "valuation", "momentum", "overall", "indication",
-            "pe", "roe", "rsi", "spark", "market_cap")
+            "pe", "roe", "rsi", "spark", "market_cap", "in_nifty500", "thin")
     return {k: m.get(k) for k in keys}
 
 

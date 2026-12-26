@@ -71,8 +71,9 @@ def test_upload_is_one_commit_and_leaves_the_project_alone(project):
     assert publish.needed() and publish.publish()  # new weights are a new result
     assert git(github, "rev-parse", publish.BRANCH) != first
     assert git(github, "rev-list", "--count", publish.BRANCH) == "1"
-    assert git(github, "ls-tree", "--name-only", publish.BRANCH).split() == ["README.md", "latest.bin"]
+    assert git(github, "ls-tree", "--name-only", publish.BRANCH).split() == ["README.md", "details.bin", "latest.bin"]
     assert git(github, "branch", "--format=%(refname:short)") == publish.BRANCH  # no other branch was sent
+    assert git(here, "count-objects").startswith("0 objects")  # nothing was added to the project's own repository
     assert git(here, "status", "--short") == "?? notes.txt" and git(here, "branch", "--show-current") == "work"
     blob = subprocess.run(["git", "-C", str(github), "show", f"{publish.BRANCH}:latest.bin"], check=True, capture_output=True).stdout
     assert len(sealed.unlock(blob, WORD)["stocks"]) == 2
@@ -108,3 +109,27 @@ def test_password_is_made_once_and_kept_in_env(tmp_path, monkeypatch):
     text = (tmp_path / ".env").read_text(encoding="utf-8")
     assert "UPSTOX_TOKEN=abc" in text and text.count("STREAMLIT_PASSWORD=") == 1
     assert f"STREAMLIT_PASSWORD={config.STREAMLIT_PASSWORD}" in text and len(config.STREAMLIT_PASSWORD) == 23
+
+
+def test_details_hold_the_chart_results_and_last_backtest(ready):  # noqa: F811
+    with ready.session() as con:
+        empty = publish.details(con)
+        con.execute("INSERT INTO backtests(created_at,params,summary,result) VALUES('2026-12-26','{\"buy\":75}','{}',?)",
+                    (json.dumps({"from": "a", "to": "b", "summary": {"cagr": 1}, "years": [], "curve": [], "trades": [{"symbol": "X"}] * 99, "extra": 1}),))
+        full = publish.details(con)
+        price = scoring.snapshot(con, "RISER")["price"]
+    assert empty["backtest"] is None and len(full["backtest"]["trades"]) == 60 and full["backtest"]["params"] == {"buy": 75}
+    assert len(full["days"]) == 250 == len(full["prices"]["RISER"]) and full["prices"]["RISER"][-1] == pytest.approx(price, rel=1e-4)
+    year = full["results"]["RISER"]["A"]
+    assert year["days"][-1] == "2026-03-31" and year["Net profit"][-1] == pytest.approx(100 / 1e7, abs=0.01) and "Debt" not in year
+
+
+def test_the_pages_screener_agrees_with_the_app(ready):  # noqa: F811
+    from app.services import screener
+    ops = {"above": lambda a, b: a > b, "below": lambda a, b: a < b, "at_least": lambda a, b: a >= b, "at_most": lambda a, b: a <= b}
+    with ready.session() as con:
+        data, stocks = publish.results(con), scoring.snapshots(con)
+    at = {f["key"]: i for i, f in enumerate(data["fields"])}
+    for mine, theirs in zip(screener.PRESETS, data["presets"]):
+        online = {s["symbol"] for s in data["stocks"] if all(s["facts"][at[r["field"]]] is not None and ops[r["op"]](s["facts"][at[r["field"]]], r["value"]) for r in theirs["rules"])}
+        assert online == {m["symbol"] for m in screener.run(stocks, mine["rules"])}, mine["name"]

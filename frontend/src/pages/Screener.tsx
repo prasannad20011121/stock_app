@@ -13,8 +13,8 @@ type Key = 'overall' | 'price' | 'change_pct' | 'pe' | 'roe' | 'rsi' | 'quality'
 const COLUMNS: [Key, string][] = [['price', 'Price ₹'], ['change_pct', 'Today'], ['pe', 'P/E'], ['roe', 'ROE'], ['rsi', 'RSI'], ['quality', 'Quality'], ['valuation', 'Valuation'], ['momentum', 'Momentum']]
 
 export function Screener() {
-  const [group, tabs] = useTab({ all: 'All stocks', nifty50: 'Nifty 50', banks: 'Banks and finance', it: 'IT' })
-  const { data: setup, error, refetch } = useGet<ScreenerSetup>('/screener')
+  const [group, tabs] = useTab({ all: 'Every NSE stock', nifty500: 'Nifty 500', nifty50: 'Nifty 50', banks: 'Banks and finance', it: 'IT' })
+  const { data: setup, error, refetch } = useGet<ScreenerSetup>('/screener?group=' + group)
   const [rules, setRules] = useState<Draft[]>([]), [chosen, setChosen] = useState<string | null>(null), [ran, setRan] = useState<Rule[] | null>(null)
   const [sort, setSort] = useState<{ key: Key; down: boolean }>({ key: 'overall', down: true }), [name, setName] = useState('')
   const run = useChange((v: { rules: Rule[]; group: string }) => call<Brief[]>('/screener/run', 'POST', v)), open = useOpen()
@@ -31,7 +31,7 @@ export function Screener() {
   const submit = (e: FormEvent) => { e.preventDefault(); setRan(rules.map(real)) }
   const groups = [...new Set(setup.fields.map((f) => f.group))]
   const download = () => {
-    const lines = [['Symbol', 'Company', 'Industry', 'Price', 'Change %', 'P/E', 'ROE %', 'RSI', 'Quality', 'Valuation', 'Momentum', 'Overall', 'Indication'], ...rows.map((r) => [r.symbol, r.name, r.industry, r.price, r.change_pct?.toFixed(2), r.pe?.toFixed(1), r.roe !== null ? (r.roe * 100).toFixed(1) : '', r.rsi?.toFixed(0), r.quality?.toFixed(0), r.valuation?.toFixed(0), r.momentum?.toFixed(0), r.overall?.toFixed(0), r.indication])]
+    const lines = [['Symbol', 'Company', 'Industry', 'Price', 'Change %', 'P/E', 'ROE %', 'RSI', 'Quality', 'Valuation', 'Momentum', 'Overall', 'Indication', 'In Nifty 500', 'Hardly trades'], ...rows.map((r) => [r.symbol, r.name, r.industry, r.price, r.change_pct?.toFixed(2), r.pe?.toFixed(1), r.roe !== null ? (r.roe * 100).toFixed(1) : '', r.rsi?.toFixed(0), r.quality?.toFixed(0), r.valuation?.toFixed(0), r.momentum?.toFixed(0), r.overall?.toFixed(0), r.indication, r.in_nifty500 ? 'yes' : 'no', r.thin ? 'yes' : 'no'])]
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map((l) => l.map((x) => `"${String(x ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n')], { type: 'text/csv' })); link.download = 'screener.csv'; link.click(); URL.revokeObjectURL(link.href)
   }

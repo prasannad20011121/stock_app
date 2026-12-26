@@ -4,6 +4,7 @@ from datetime import date
 
 LEVELS = ["Strong", "Positive", "Neutral", "Weak", "Avoid"]
 CUTS = [70, 55, 40, 25]
+THIN = 5e6  # rupees traded a day on average; below this a share is hard to sell and easy to push around
 MARGIN = 2  # points past a cut before the indication changes, so it does not flip back and forth every day
 NO_DATA = "Not enough data"
 
@@ -25,8 +26,9 @@ def _level(score: float) -> int:
     return next((i for i, cut in enumerate(CUTS) if score >= cut), 4)
 
 
-def decide(score, quality, above_200, before: str | None = None) -> str:
-    """before is the previous day's indication, if there is one."""
+def decide(score, quality, above_200, before: str | None = None, held: bool = False) -> str:
+    """before is the previous day's indication, if there is one. held is for shares that hardly trade, that NSE
+    has put in its BZ group, whose Quality or Momentum is missing, or whose profit looks like a one-time gain: they are never better than Neutral."""
     if not _ok(score):
         return NO_DATA
     level = _level(score)
@@ -36,7 +38,7 @@ def decide(score, quality, above_200, before: str | None = None) -> str:
             level = min(was, _level(score - MARGIN))
         elif level > was:
             level = max(was, _level(score + MARGIN))
-    if _ok(quality) and quality < 35:
+    if held or (_ok(quality) and quality < 35):
         level = max(level, 2)  # a weak company is never better than Neutral
     if above_200 is False or (above_200 is not None and not above_200):
         level = max(level, 1)  # below its 200-day average is never Strong
@@ -56,6 +58,10 @@ def money(x: float) -> str:
     return ("−" if x < 0 else "") + "₹" + whole
 
 
+def traded(x: float) -> str:
+    return money(x) if x < 1e5 else f"₹{x / 1e5:.0f} lakh" if x < 1e7 else f"₹{x / 1e7:.0f} crore"
+
+
 def reasons(m: dict) -> tuple[list[str], list[str]]:
     """Up to four reasons on each side, strongest first. m is one stock's snapshot."""
     good, bad = [], []
@@ -64,6 +70,17 @@ def reasons(m: dict) -> tuple[list[str], list[str]]:
     def add(side, strength, text):
         side.append((strength, text))
 
+    if m.get("series") == "BZ":
+        add(bad, 11, "NSE has put it in its BZ group, for companies that have not followed its listing rules")
+    elif m.get("series") == "BE":
+        add(bad, 5, "NSE allows only delivery trades in it now, so it cannot be bought and sold on the same day")
+    if "momentum" in m and not _ok(m["momentum"]):
+        add(bad, 9.5, "It has too little price history to judge its trend, often because it was listed recently")
+    if "quality" in m and not _ok(m["quality"]):
+        add(bad, 9.5, "Its company results are missing, so its quality is not known")
+    if m.get("thin"):
+        add(bad, 10, f"It hardly trades: about {traded(m['traded'])} a day, so it can be hard to sell" if _ok(m.get("traded"))
+            else "It hardly trades, so it can be hard to sell")
     price, s50, s200 = m.get("price"), m.get("sma50"), m.get("sma200")
     if _ok(s50) and _ok(s200):
         if price > s50 and price > s200:
@@ -104,6 +121,10 @@ def reasons(m: dict) -> tuple[list[str], list[str]]:
         add(bad, 7, f"Profit fell {pct(profit)} from a year ago" + (f" while sales rose {pct(sales)}" if _ok(sales) and sales > 0.05 else ""))
     elif _ok(sales) and sales <= -0.05:
         add(bad, 6, f"Sales fell {pct(sales)} from a year ago")
+    if m.get("one_time"):
+        add(bad, 9.8, f"Its profit is very large for its price (P/E of {m['pe']:.1f}). That is usually a one-time gain, so its Quality and Valuation may be too high")
+    elif m.get("odd_year"):
+        add(bad, 9.8, "Last year's profit had a one-time jump, so its ROE and Quality are higher than normal")
     if m.get("loss"):
         add(bad, 9, f"The company made a loss over the {m.get('profit_basis', 'last year')}")
     roe, peer = m.get("roe"), m.get("peer_roe")
@@ -137,7 +158,7 @@ def reasons(m: dict) -> tuple[list[str], list[str]]:
             if x > peer * 1.15:
                 add(bad, 5 + min(2, x / peer - 1), f"{name} of {x:.1f} is above the industry middle of {peer:.1f}")
                 break
-            if x < peer * 0.85 and not m.get("loss"):
+            if x < peer * 0.85 and not m.get("loss") and not m.get("one_time"):
                 add(good, 5, f"{name} of {x:.1f} is below the industry middle of {peer:.1f}")
                 break
     if m.get("demerged"):

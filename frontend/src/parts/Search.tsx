@@ -18,7 +18,7 @@ export function Search({ onPick, placeholder = 'Search company or symbol', autoF
       <label><Icon name="search" size={18} /><input value={text} autoFocus={autoFocus} placeholder={placeholder} aria-label={placeholder} onKeyDown={key} onFocus={() => setOpen(true)} onChange={(e) => { setText(e.target.value); setAt(0); setOpen(true) }} /></label>
       {open && text.trim() && asked && <ul>
         {hits.map((s, i) => <li key={s.symbol}><button type="button" className={i === at ? 'on' : ''} onClick={() => pick(s)}><span className="b">{company(s.name)}</span> <span className="lab">{s.symbol}</span></button></li>)}
-        {data && !hits.length && <li className="lab" style={{ padding: 10 }}>No Nifty 500 company matches “{text}”.</li>}
+        {data && !hits.length && <li className="lab" style={{ padding: 10 }}>No NSE company matches “{text}”.</li>}
       </ul>}
     </div>
   )

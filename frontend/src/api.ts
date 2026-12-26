@@ -6,7 +6,7 @@ type N = number | null
 
 export interface Brief {
   symbol: string; name: string; industry: string; price: N; change_pct: N; quality: N; valuation: N; momentum: N
-  overall: N; indication: Indication; pe: N; roe: N; rsi: N; spark: number[] | null; market_cap: N
+  overall: N; indication: Indication; pe: N; roe: N; rsi: N; spark: number[] | null; market_cap: N; in_nifty500: boolean; thin: boolean
 }
 export interface Mover { symbol: string; name: string; price: N; change_pct: number }
 export interface Dashboard {
@@ -20,7 +20,7 @@ export type Results = { date: string } & Record<string, number | string | undefi
 export interface Stock extends Omit<Brief, 'spark'> {
   date: string; pb: N; roce: N; debt_equity: N; roa: N; equity_assets: N; interest_cover: N; lender: boolean; loss: boolean
   peer_pe: N; peer_pb: N; peer_roe: N; peer_roce: N; peer_debt_equity: N; low52: N; high52: N; sma200: N; sales_yoy: N; profit_yoy: N
-  profit_basis: string; results_date: string | null; results_old: boolean; converted: boolean; for: string[]; against: string[]
+  profit_basis: string; results_date: string | null; series: string; one_time: boolean; odd_year: boolean; results_old: boolean; converted: boolean; for: string[]; against: string[]
   since: string | null; since_is_start: boolean; quarters: Results[]; years: Results[]; watching: boolean
 }
 export interface Bar { date: string; open: number; high: number; low: number; close: number; volume: N; sma50: N; sma200: N }
@@ -55,7 +55,7 @@ export interface Status {
   prices_date: string | null; market_open: boolean; unread_alerts: number
   update: { running: boolean; step: string; done: number; total: number; error: string | null }
   sources: Record<'daily' | 'history' | 'financials' | 'news' | 'live' | 'telegram' | 'online', Source>
-  health: { total: number; rated: number; old_results: Named[]; no_results: Named[]; repaired: Named[] }
+  health: { total: number; smaller: number; thin: number; rated: number; old_results: Named[]; no_results: Named[]; repaired: Named[] }
   weights: Weights
 }
 export interface Weights { momentum: number; quality: number; valuation: number }

@@ -1,6 +1,6 @@
 # Stock Analyser
 
-Scores the Nifty 500 stocks every evening and gives each one an indication, from **Strong** to **Avoid**, with the reasons for and against. It runs on your own computer and uses free data.
+Scores every stock on NSE's main board (about 2,660) every evening and gives each one an indication, from **Strong** to **Avoid**, with the reasons for and against. It runs on your own computer and uses free data.
 
 > The indications come from fixed rules and free data. They can be wrong, and they are not investment advice.
 
@@ -8,7 +8,7 @@ Scores the Nifty 500 stocks every evening and gives each one an indication, from
 
 1. Install [Python](https://www.python.org/downloads/) 3.11 or newer. Tick **Add python.exe to PATH** in the installer.
 2. Double-click `start.bat`. A browser page opens.
-3. The first time, the app loads 10 years of prices and the company results. This takes about 20 minutes. You can close it, and it carries on next time.
+3. The first time, the app loads 10 years of prices and the company results. The Nifty 500 come first and take about 20 minutes. The smaller companies follow in the background and take about 2 hours more. You can close the app, and it carries on next time. The database grows to roughly half a gigabyte. For only the Nifty 500, add `STOCKS=nifty500` to your `.env` file.
 
 **Downloaded from GitHub?** The built screens are not in the repository. Install [Node.js](https://nodejs.org/) and run this once before step 2:
 
@@ -46,9 +46,9 @@ Alerts are sent only while the app is running.
 
 ## Optional: online page (Streamlit, free)
 
-A small view-only page for your phone or friends: market summary, all stocks, and the reasons for each one. Your computer does the work and uploads the results after each update. The page has **no prices from during the day and no alerts**.
+A view-only page for your phone: market summary, all stocks, a screener with your own rules, the reasons, results, news and 1-year chart of each stock, and your last backtest. Your computer does the work and uploads the results after each update. The watchlist, your notes and your keys are never uploaded. The page has **no prices from during the day and no alerts**.
 
-The results are encrypted before they are uploaded, because this repository is public. Viewers type a password to open them.
+The results (two files, about 3 MB) are encrypted before they are uploaded, because this repository is public. Viewers type a password to open them.
 
 1. Double-click `publish.bat`. It makes a password, saves it in your `.env` file as `STREAMLIT_PASSWORD`, and uploads the first results. Restart the app once afterwards.
 2. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
@@ -77,12 +77,16 @@ Good to know:
 
 - **Strong** 70 or more, **Positive** 55, **Neutral** 40, **Weak** 25, **Avoid** below that.
 - A company with Quality below 35 is never better than Neutral. A stock below its 200-day average is never Strong.
+- A stock that trades less than ₹50 lakh a day on average is never better than Neutral, because it can be hard to sell and is easier to manipulate. The same goes for stocks in NSE's BZ group, new listings with no price trend yet, companies without results, and companies whose profit is so large for their price (P/E below 3) that it is probably a one-time gain.
+- Every company is compared with the Nifty 500 companies of its industry, so smaller companies never change the scores of larger ones.
 - The score must pass a line by 2 points before the indication changes.
 - You can change the shares on the Data status page.
 
 ## Good to know
 
 - **Backtest:** it tests only the Momentum score, on today's Nifty 500 list. Many of these stocks are in the list *because* they rose, so results look much better than real life. Compare with the "Same stocks, all held" line, not only with the Nifty.
+- **Smaller companies** have weaker data and bigger price swings, and are easier to manipulate. Check them more carefully. NSE's separate SME market is not included.
+- **Share counts** come from NSE's own daily report, because Yahoo's can be wrong after a split or bonus.
 - **Company results** come from Yahoo Finance. Some are late, and some ratios differ a little from other sites, which leave out one-off gains. The stock page says when results are old.
 - **First 30 days of history** use today's company results, because older ones have no publish dates.
 - **Free sources can change.** If NSE or Yahoo blocks or changes something, the app keeps the saved data and shows the problem on the Data status page.
@@ -106,6 +110,7 @@ streamlit_app           the small online page, and the encryption it shares with
 - Tests: `cd backend`, then `..\.venv\Scripts\python -m pytest` (install `pytest` first).
 - Online page tests: `pip install -r streamlit_app/requirements.txt pytest`, then `python -m pytest streamlit_app/tests`.
 - Screens with live reload: start the app, then `npm run dev` in `frontend` and open port 5173.
+- `STOCKS=nifty500` limits the app to the Nifty 500.
 - If you change a score formula, raise `FORMULA` in `services/scoring.py`.
 
 Charts use [Lightweight Charts](https://www.tradingview.com/lightweight-charts/) by TradingView (Apache 2.0).

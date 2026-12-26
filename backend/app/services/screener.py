@@ -11,7 +11,7 @@ FIELDS = {
     "vs_ret6m": ("6 months against Nifty 500", "Price", "%", 100), "above_50": ("Above 50-day average by", "Price", "%", 100),
     "above_200": ("Above 200-day average by", "Price", "%", 100), "from_high": ("Distance from year high", "Price", "%", 100),
     "rsi": ("RSI", "Price", "", 1), "delivery": ("Delivery today", "Price", "%", 1),
-    "delivery_times": ("Delivery against normal", "Price", "times", 1),
+    "traded": ("Value traded a day", "Price", "₹ crore", 1e-7), "delivery_times": ("Delivery against normal", "Price", "times", 1),
     "pe": ("P/E", "Company", "", 1), "pb": ("P/B", "Company", "", 1), "roe": ("ROE", "Company", "%", 100),
     "roce": ("ROCE", "Company", "%", 100), "debt_equity": ("Debt / equity", "Company", "", 1),
     "interest_cover": ("Interest cover", "Company", "times", 1), "market_cap": ("Market value", "Company", "₹ crore", 1e-7),
@@ -21,7 +21,7 @@ FIELDS = {
 }
 OPS = {"above": lambda a, b: a > b, "below": lambda a, b: a < b, "at_least": lambda a, b: a >= b, "at_most": lambda a, b: a <= b}
 AVERAGES = {"sma50", "sma200"}  # what a price can be compared with, besides a number
-GROUPS = {"all": lambda m: True, "nifty50": lambda m: m["in_nifty50"], "banks": lambda m: m["industry"] == "Financial Services",
+GROUPS = {"all": lambda m: True, "nifty500": lambda m: m["in_nifty500"], "nifty50": lambda m: m["in_nifty50"], "banks": lambda m: m["industry"] == "Financial Services",
           "it": lambda m: m["industry"] == "Information Technology"}
 
 PRESETS = [

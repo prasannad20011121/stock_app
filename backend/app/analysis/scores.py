@@ -7,6 +7,7 @@ import pandas as pd
 LENDERS = "Financial Services"
 STALE_DAYS = 200  # results older than this are too old to call "latest quarter"
 MIN_PEERS = 5
+ONE_TIME_PE = 3  # a price this low against the profit nearly always means a one-time gain, such as a sale or a court award
 
 
 def _ramp(x, low, high):
@@ -26,8 +27,8 @@ def _growth(series: list[float]) -> float | None:
     return (series[-1] / series[0]) ** (1 / (len(series) - 1)) - 1
 
 
-def facts(points: list[dict], splits: list[dict], price: float, industry: str, today: date) -> dict:
-    """points are rows of the financials table for one company."""
+def facts(points: list[dict], splits: list[dict], price: float, industry: str, today: date, official: tuple[str, float] | None = None) -> dict:
+    """points are rows of the financials table for one company. official is NSE's (date, number of shares)."""
     data: dict[str, dict[str, list]] = {"A": {}, "Q": {}}
     for p in sorted(points, key=lambda p: p["as_of"]):
         data[p["period"]].setdefault(p["metric"], []).append((p["as_of"], p["value"]))
@@ -49,8 +50,8 @@ def facts(points: list[dict], splits: list[dict], price: float, industry: str, t
     f["results_old"] = not fresh and (
         f["annual_date"] is None or (today - date.fromisoformat(f["annual_date"])).days > STALE_DAYS)
 
-    # Shares: the newest count, corrected for any split after it was reported
-    counts = sorted(annual.get("OrdinarySharesNumber", []) + quarter.get("OrdinarySharesNumber", []))
+    # Shares: NSE's count, or the newest one from Yahoo, corrected for any split after that date
+    counts = [official] if official else sorted(annual.get("OrdinarySharesNumber", []) + quarter.get("OrdinarySharesNumber", []))
     shares = counts[-1][1] if counts else None
     if shares:
         for s in splits:
@@ -63,6 +64,11 @@ def facts(points: list[dict], splits: list[dict], price: float, industry: str, t
     average = lambda series: sum(series[-2:]) / len(series[-2:]) if series and min(series[-2:]) > 0 else (series[-1] if series else None)
     f["market_cap"] = shares * price if shares else None
     f["pe"] = _div(f["market_cap"], f["profit_12m"]) if (f["profit_12m"] or 0) > 0 else None
+    f["one_time"] = f["pe"] is not None and 0 < f["pe"] < ONE_TIME_PE
+    # A single year far above both the year before and the last 12 months is a one-time gain too (JSW Dulux, 2026)
+    years = values("NetIncome")
+    f["odd_year"] = (f["profit_basis"] == "last 4 quarters" and len(years) > 1 and years[-1] > 0
+                     and max(years[-2], f["profit_12m"]) < 0.4 * years[-1])
     f["loss"] = f["profit_12m"] is not None and f["profit_12m"] <= 0
     f["pb"] = _div(f["market_cap"], equity) if (equity or 0) > 0 else None
     f["roe"] = _div(income, average(values(own))) if (equity or 0) > 0 else None
@@ -113,16 +119,31 @@ def quality(f: dict) -> tuple[float | None, float]:
     return 100 * sum(w * p for w, p in parts if p is not None) / known, known / 100
 
 
+def _middle_rank(values: np.ndarray, group: np.ndarray) -> np.ndarray:
+    """Share of the group that is lower than each value; equal ones count half."""
+    group = np.sort(group)
+    low, high = np.searchsorted(group, values, "left"), np.searchsorted(group, values, "right")
+    return np.where(np.isnan(values), np.nan, (low + high) / 2 / len(group))
+
+
 def valuation(table: pd.DataFrame) -> pd.DataFrame:
-    """Adds 'valuation' and the industry middle for the main ratios. 100 means the cheapest in its industry."""
+    """Adds 'valuation' and the industry middle for the main ratios. 100 means the cheapest in its industry.
+
+    Every company is compared with the Nifty 500 companies of its industry (column 'core'). Smaller companies are
+    measured on the same scale, so adding them never changes the scores of the larger ones."""
     out = table.copy()
+    core = out["core"].astype(bool) if "core" in out else pd.Series(True, index=out.index)
 
     def cheapness(col: str) -> pd.Series:
-        ranks = out.groupby("industry")[col].rank(pct=True, method="average")
-        size = out.groupby("industry")[col].transform("count")
-        own = 1 - (ranks - 0.5 / size)
-        everyone = 1 - (out[col].rank(pct=True) - 0.5 / max(1, out[col].count()))
-        return own.where(size >= MIN_PEERS, everyone)
+        values = pd.to_numeric(out[col]).astype(float)
+        everyone = values[core].dropna().to_numpy()
+        ranks = pd.Series(np.nan, index=out.index)
+        for name, rows in out.groupby("industry").groups.items():
+            peers = values[rows][core[rows]].dropna().to_numpy()
+            group = peers if len(peers) >= MIN_PEERS else everyone
+            if len(group):
+                ranks[rows] = _middle_rank(values[rows].to_numpy(), group)
+        return 1 - ranks
 
     pe = cheapness("pe").where(~out["loss"].fillna(False).astype(bool), 0.0)  # a loss is not "cheap"
     pb = cheapness("pb")
@@ -130,7 +151,7 @@ def valuation(table: pd.DataFrame) -> pd.DataFrame:
     both = pe * w + pb * (1 - w)
     out["valuation"] = 100 * both.where(both.notna(), pe.where(pe.notna(), pb))
     for col in ("pe", "pb", "roe", "roce", "debt_equity"):
-        middle = out.groupby("industry")[col].transform("median")
-        enough = out.groupby("industry")[col].transform("count") >= MIN_PEERS
-        out["peer_" + col] = middle.where(enough)
+        groups = out[core].groupby("industry")[col]
+        middle = groups.median().where(groups.count() >= MIN_PEERS)
+        out["peer_" + col] = out["industry"].map(middle)
     return out

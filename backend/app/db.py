@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS prices(
   volume REAL, delivery_pct REAL, PRIMARY KEY(symbol, date)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS prices_date ON prices(date);
 CREATE TABLE IF NOT EXISTS splits(symbol TEXT, date TEXT, ratio REAL, checked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(symbol, date)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS shares(symbol TEXT PRIMARY KEY, date TEXT NOT NULL, count REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS repairs(symbol TEXT, date TEXT, factor REAL, reason TEXT, PRIMARY KEY(symbol, date)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS financials(
   symbol TEXT, period TEXT, as_of TEXT, metric TEXT, value REAL,
@@ -40,6 +41,11 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
 
+# Columns added after the first version. Databases made earlier get them when the app starts.
+ADDED = [("stocks", "in_nifty500", "INTEGER NOT NULL DEFAULT 1"), ("stocks", "series", "TEXT NOT NULL DEFAULT 'EQ'"),
+         ("fetches", "tried_at", "TEXT"), ("scores", "held", "INTEGER")]
+
+
 def connect() -> sqlite3.Connection:
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(config.DB_PATH, timeout=30)
@@ -52,6 +58,9 @@ def connect() -> sqlite3.Connection:
 def init() -> None:
     with session() as con:
         con.executescript(SCHEMA)
+        for table, column, kind in ADDED:
+            if column not in {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
         if not con.execute("SELECT 1 FROM alerts").fetchone() and get_setting(con, "seeded") is None:
             con.execute(
                 "INSERT INTO alerts(kind, created_at) VALUES('indication', ?)", (config.now_ist().isoformat(),))
