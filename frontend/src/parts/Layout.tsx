@@ -1,7 +1,7 @@
 import { Component, createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { useStatus } from '../api'
+import { API, useStatus } from '../api'
 import { day } from '../format'
 import { Search } from './Search'
 import { Icon, type IconName, Logo } from './ui'
@@ -52,6 +52,7 @@ export function Layout() {
             </div>
           </header>
           {u?.running && <div className="banner" role="status"><span>{u.step || 'Updating'}{u.total > 0 && ` (${u.done} of ${u.total})`}</span>{u.total > 0 && <span className="bar"><div style={{ width: `${(100 * u.done) / u.total}%` }} /></span>}<span className="lab">You can keep using the app.</span></div>}
+          {status && status.api !== API && <div className="banner bad" role="alert">The app was updated. To finish, close its small black window and double-click start.bat.</div>}
           {!u?.running && u?.error && <div className="banner bad" role="alert">{u.error}</div>}
           <main><Guard key={pathname}><Outlet /></Guard></main>
           <footer className="advice">Indications come from fixed rules and free data. They can be wrong and are not investment advice. Check the facts yourself before you invest.</footer>

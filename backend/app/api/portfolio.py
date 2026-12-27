@@ -1,8 +1,10 @@
+from datetime import date
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import db
-from ..services import broker_file, portfolio
+from ..services import broker_file, ledger, portfolio
 from .common import known
 
 router = APIRouter()
@@ -15,6 +17,21 @@ class Owned(BaseModel):
 
 class Bought(Owned):
     symbol: str
+
+
+class Sold(Owned):
+    date: date
+
+
+class OldSale(Sold):
+    symbol: str
+    buy_price: float = Field(gt=0, le=1e7)
+
+
+class Received(BaseModel):
+    symbol: str
+    date: date
+    total: float = Field(gt=0, le=1e10)
 
 
 class Many(BaseModel):
@@ -30,7 +47,7 @@ def show():
 @router.post("/portfolio")
 def add(body: Bought):
     with db.session() as con:
-        portfolio.buy(con, known(con, body.symbol), body.quantity, body.price)
+        ledger.buy(con, known(con, body.symbol), body.quantity, body.price)
     return {"ok": True}
 
 
@@ -38,7 +55,7 @@ def add(body: Bought):
 def import_all(body: Many):
     with db.session() as con:
         for r in body.rows:
-            portfolio.save(con, known(con, r.symbol), r.quantity, r.price)
+            ledger.save(con, known(con, r.symbol), r.quantity, r.price)
     return {"saved": len(body.rows)}
 
 
@@ -59,12 +76,67 @@ async def read_file(request: Request):
 @router.put("/portfolio/{symbol}")
 def change(symbol: str, body: Owned):
     with db.session() as con:
-        portfolio.save(con, known(con, symbol), body.quantity, body.price)
+        ledger.save(con, known(con, symbol), body.quantity, body.price)
     return {"ok": True}
 
 
 @router.delete("/portfolio/{symbol}")
 def remove(symbol: str):
     with db.session() as con:
-        con.execute("DELETE FROM holdings WHERE symbol=?", (symbol.upper(),))
+        ledger.remove(con, symbol.upper())
+    return {"ok": True}
+
+
+# ---- sold shares and dividends ----
+def past(day: date) -> str:
+    """A day that has already come, as text."""
+    if not "1990" <= day.isoformat() <= ledger.today():
+        raise HTTPException(422, "The date cannot be in the future")
+    return day.isoformat()
+
+
+@router.get("/portfolio/history")
+def history():
+    with db.session() as con:
+        return ledger.history(con)
+
+
+@router.post("/portfolio/{symbol}/sell")
+def sell(symbol: str, body: Sold):
+    try:
+        with db.session() as con:
+            ledger.sell(con, symbol.upper(), body.quantity, body.price, past(body.date))
+    except ledger.Wrong as e:
+        raise HTTPException(422, str(e)) from None
+    return {"ok": True}
+
+
+@router.post("/portfolio/sales")
+def add_sale(body: OldSale):
+    with db.session() as con:
+        ledger.add_sale(con, known(con, body.symbol), body.quantity, body.buy_price, body.price, past(body.date))
+    return {"ok": True}
+
+
+@router.delete("/portfolio/sales/{number}")
+def undo_sale(number: int):
+    try:
+        with db.session() as con:
+            ledger.undo_sale(con, number)
+    except ledger.Wrong as e:
+        raise HTTPException(404, str(e)) from None
+    return {"ok": True}
+
+
+@router.post("/portfolio/dividends")
+def add_dividend(body: Received):
+    with db.session() as con:
+        ledger.add_dividend(con, known(con, body.symbol), past(body.date), body.total)
+    return {"ok": True}
+
+
+@router.delete("/portfolio/dividends/{number}")
+def remove_dividend(number: int):
+    with db.session() as con:
+        ledger.remove_dividend(con, number)
     return {"ok": True}

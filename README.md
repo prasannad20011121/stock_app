@@ -28,11 +28,14 @@ On the **Portfolio** page, add the shares you own to see your gain or loss, the 
 
 - **Add by hand:** search for the share, then enter how many you have and your average buy price.
 - **Import:** download your holdings statement from Groww, Zerodha or another broker as Excel (.xlsx) or CSV, then press **Import from broker**. You see what was found before anything is saved. Funds, ETFs, bonds and SME shares are left out.
-- **After you sell or buy more:** press **Change** on that share, or import a new file. Shares missing from a new file are not removed, so remove sold shares yourself.
+- **When you buy more:** press **Change** on that share and choose **I bought more**, or import a new file.
+- **When you sell:** press **Sell** next to the share and enter how many, the price and the day. The app keeps your profit or loss, measured from your average buy price. Do this before you import a new file, because the file does not say what you sold. This only keeps a record; it does not sell anything at your broker.
+- **Dividends:** the app counts them by itself when their day comes and the share is already in your list. Companies normally pay within about 30 days after that.
+- **Sold and dividends:** this tab adds up everything: shares you own, sold shares and dividends, also by financial year. You can add older sales and dividends there, and undo a sale. For your tax return, use your broker's report: tax counts the shares you bought first as sold first, not the average price.
 - **Splits and bonus shares:** these are applied for you when they happen after the day you added the share.
 - **Alerts:** you are told when the indication of a share you own changes.
 
-Your portfolio stays in the `data` folder on this computer. It is never uploaded and is not on the online page. Two things do go out: price requests to NSE or Upstox name the shares (not how many you have), and a Telegram alert, if you set that up, says that you own the share. Gains leave out dividends, brokerage and tax.
+Your portfolio stays in the `data` folder on this computer. It is never uploaded and is not on the online page. Two things do go out: price requests to NSE or Upstox name the shares (not how many you have), and a Telegram alert, if you set that up, says that you own the share. All amounts are before tax and brokerage.
 
 ## Calendar
 

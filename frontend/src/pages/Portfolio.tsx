@@ -1,25 +1,23 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { call, type FileResult, type Holding, type Level, type Named, type PortfolioData, useChange, useGet } from '../api'
-import { company, day, industry, num, rupees, signed } from '../format'
+import { company, day, gain, industry, num, rupees, shares, signed, tone } from '../format'
 import { Lines } from '../parts/charts'
 import { EventRows } from '../parts/events'
 import { useTab } from '../parts/Layout'
 import { Search } from '../parts/Search'
 import { Card, Change, Icon, levelColor, Loading, Pill, Problem, SmallRing, useOpen } from '../parts/ui'
+import { History, MaybeSold, SellForm } from './Sold'
 
-/** ₹1,23,456 with a sign in front, for gains and losses. */
-const gain = (x: number | null) => (x === null ? '–' : `${x > 0 ? '+' : x < 0 ? '−' : ''}₹${num(Math.abs(x), 0)}`)
-const tone = (x: number | null) => (x === null || x === 0 ? '' : x > 0 ? 'up' : 'down')
-const shares = (x: number) => num(x, Number.isInteger(x) ? 0 : 3)
+type Mode = 'fix' | 'more' | 'sell'
+interface Picked { symbol: string; name: string; now?: Holding; mode?: Mode }
 
 export function Portfolio() {
-  const [tab, tabs] = useTab({ shares: 'My shares', spread: 'Where the money is' })
+  const [tab, tabs] = useTab({ shares: 'My shares', spread: 'Where the money is', history: 'Sold and dividends' })
   const { data: p, error, refetch } = useGet<PortfolioData>('/portfolio', 20000), open = useOpen()
-  const remove = useChange((symbol: string) => call('/portfolio/' + encodeURIComponent(symbol), 'DELETE'))
-  const [picked, setPicked] = useState<{ symbol: string; name: string; now?: Holding } | null>(null)
-  const edit = useRef<HTMLDialogElement>(null), file = useRef<HTMLDialogElement>(null), [asked, setAsked] = useState<string | null>(null)
-  const start = (s: { symbol: string; name: string; now?: Holding }) => { setPicked(s); edit.current?.showModal() }
+  const [picked, setPicked] = useState<Picked | null>(null)
+  const edit = useRef<HTMLDialogElement>(null), file = useRef<HTMLDialogElement>(null)
+  const start = (s: Picked) => { setPicked(s); edit.current?.showModal() }
   if (error) return <>{tabs}<Problem error={error} retry={refetch} /></>
   if (!p) return <>{tabs}<Loading /></>
   const t = p.total, when = p.source ? (p.market_open ? (p.source === 'upstox' ? 'Live prices' : 'NSE prices, 1 to 3 minutes behind') : 'Last prices today') : p.date ? `Closing prices, ${day(p.date, false)}` : 'Closing prices'
@@ -27,11 +25,11 @@ export function Portfolio() {
   return <>
     {tabs}
     <dialog ref={edit} onClose={() => setPicked(null)} aria-label="Add or change a share">{picked && <OwnForm key={picked.symbol} stock={picked} close={() => edit.current?.close()} />}</dialog>
-    <dialog ref={file} aria-label="Import from broker" style={{ width: 'min(640px, 94vw)' }}><ImportForm close={() => file.current?.close()} /></dialog>
-    {!p.rows.length ? <Card title="My portfolio" right={adding}><div className="empty"><b>No shares added yet</b><span>Search for a share you own and enter how many you have and your average buy price, or import the holdings file from Groww or another broker.<br />Your portfolio stays on this computer. It is never uploaded, not even to your online page.</span></div></Card> : <>
+    <dialog ref={file} aria-label="Import from broker" style={{ width: 'min(640px, 94vw)' }}><ImportForm rows={p.rows} close={() => file.current?.close()} /></dialog>
+    {tab === 'history' ? <History total={t} /> : !p.rows.length ? <Card title="My portfolio" right={adding}><div className="empty"><b>No shares added yet</b><span>Search for a share you own and enter how many you have and your average buy price, or import the holdings file from Groww or another broker.<br />Your portfolio stays on this computer. It is never uploaded, not even to your online page.</span></div></Card> : <>
       <div className="grid c4">
         <Card className="hero"><div className="lab">Current value</div><div className="big" style={{ fontSize: 38 }}>{rupees(t.value, 0)}</div><span className={`live ${p.source && p.market_open ? '' : 'off'}`}>{when}</span></Card>
-        <Card><div className="lab">Total gain or loss</div><div className={`num b ${tone(t.gain)}`} style={{ fontSize: 31, lineHeight: 1.25 }}>{gain(t.gain)}</div><Change value={t.gain_pct} /> <span className="lab">since you bought</span></Card>
+        <Card><div className="lab">Total gain or loss</div><div className={`num b ${tone(t.gain)}`} style={{ fontSize: 31, lineHeight: 1.25 }}>{gain(t.gain)}</div><Change value={t.gain_pct} /> <span className="lab">since you bought</span>{Boolean(t.sold || t.dividends) && <Link className="lab" style={{ display: 'block', marginTop: 5, textDecoration: 'underline', textUnderlineOffset: 2 }} to="?tab=history">{gain(t.all)} with sold shares and dividends</Link>}</Card>
         <Card><div className="lab">{p.source ? 'Today' : p.date ? `On ${day(p.date, false)}` : 'Latest day'}</div><div className={`num b ${tone(t.today)}`} style={{ fontSize: 31, lineHeight: 1.25 }}>{gain(t.today)}</div><Change value={t.today_pct} /></Card>
         <Card><div className="lab">You paid</div><div className="num b" style={{ fontSize: 31, lineHeight: 1.25 }}>{rupees(t.paid, 0)}</div><span className="lab">for {p.rows.length} {p.rows.length === 1 ? 'company' : 'companies'}</span></Card>
       </div>
@@ -47,10 +45,9 @@ export function Portfolio() {
             <td className="num">{shares(r.quantity)}</td><td className="num">{num(r.buy_price)}</td><td className="num">{num(r.price)}</td><td><Change value={r.change_pct} /></td><td className="num b">{num(r.value, 0)}</td>
             <td><div className={`num b ${tone(r.gain)}`}>{gain(r.gain)}</div><Change value={r.gain_pct} digits={1} /></td><td className="num">{r.share === null ? '–' : num(r.share * 100, 1) + '%'}</td>
             <td className="left" style={{ paddingLeft: 22 }} title={r.why ?? undefined}><Pill level={r.indication} />{r.was && r.was !== r.indication && <div className="lab">was {r.was}</div>}</td>
-            <td onClick={(e) => e.stopPropagation()}>{asked === r.symbol ? <span className="row" style={{ gap: 4 }}><button className="link error" onClick={() => { remove.mutate(r.symbol); setAsked(null) }}>Yes, remove</button><button className="link" onClick={() => setAsked(null)}>Keep</button></span>
-              : <span className="row" style={{ gap: 4 }}><button className="link" aria-label={`Change ${r.name}`} onClick={() => start({ symbol: r.symbol, name: r.name, now: r })}>Change</button><button className="link" aria-label={`Remove ${r.name}`} onClick={() => setAsked(r.symbol)}>Remove</button></span>}</td></tr>)}</tbody>
+            <td onClick={(e) => e.stopPropagation()}><span className="row" style={{ gap: 4 }}><button className="link" aria-label={`Sell ${r.name}`} onClick={() => start({ symbol: r.symbol, name: r.name, now: r, mode: 'sell' })}>Sell</button><button className="link" aria-label={`Change ${r.name}`} onClick={() => start({ symbol: r.symbol, name: r.name, now: r })}>Change</button></span></td></tr>)}</tbody>
         </table></div>
-        <p className="lab" style={{ marginTop: 12 }}>Gains leave out dividends, brokerage and tax. You are told when the indication of a share you own changes. Your portfolio stays on this computer.</p>
+        <p className="lab" style={{ marginTop: 12 }}>These gains leave out dividends, brokerage and tax. You are told when the indication of a share you own changes. Your portfolio stays on this computer.</p>
       </Card> : <div className="grid c2">
         <Card title="By indication"><Parts items={(Object.entries(p.levels) as [Level, number][]).map(([k, v]) => ({ name: k, value: v, color: levelColor(k) }))} total={t.value} pill /></Card>
         <Card title="By industry"><Parts items={p.industries.map((i) => ({ name: industry(i.name), value: i.value, color: 'var(--q)' }))} total={t.value} /></Card>
@@ -67,26 +64,31 @@ const Parts = ({ items, total, pill }: { items: { name: string; value: number; c
     <span className="trim">{pill ? <Pill level={i.name as Level} /> : i.name}</span><div style={{ height: 14, borderRadius: '0 5px 5px 0', width: `${(100 * i.value) / most}%`, minWidth: i.value ? 3 : 0, background: i.color }} /><span className="num b" style={{ textAlign: 'right' }}>{num((100 * i.value) / (total || 1), 0)}%</span></div>)}</div>
 }
 
-function OwnForm({ stock, close }: { stock: { symbol: string; name: string; now?: Holding }; close: () => void }) {
-  const [more, setMore] = useState(false), now = stock.now
+function OwnForm({ stock, close }: { stock: Picked; close: () => void }) {
+  const [mode, setMode] = useState<Mode>(stock.mode ?? 'fix'), now = stock.now, more = mode === 'more', [sure, setSure] = useState(false)
+  const remove = useChange(() => call('/portfolio/' + encodeURIComponent(stock.symbol), 'DELETE'))
   const [quantity, setQuantity] = useState(now ? String(now.quantity) : ''), [price, setPrice] = useState(now ? String(Math.round(now.buy_price * 100) / 100) : '')
   const save = useChange(() => { const body = { quantity: Number(quantity), price: Number(price) }; return now && !more ? call('/portfolio/' + encodeURIComponent(stock.symbol), 'PUT', body) : call('/portfolio', 'POST', { symbol: stock.symbol, ...body }) })
-  const swap = (on: boolean) => { setMore(on); setQuantity(on || !now ? '' : String(now.quantity)); setPrice(on || !now ? '' : String(Math.round(now.buy_price * 100) / 100)) }
+  const swap = (m: Mode) => { setMode(m); setSure(false); setQuantity(m === 'more' || !now ? '' : String(now.quantity)); setPrice(m === 'more' || !now ? '' : String(Math.round(now.buy_price * 100) / 100)) }
   const paid = Number(quantity) * Number(price)
+  const top = <><h2>{company(stock.name)}</h2>
+    {now && <div className="row wrap" style={{ gap: 6 }}>{([['fix', 'Correct the numbers'], ['more', 'I bought more'], ['sell', 'I sold some']] as const).map(([m, text]) => <button key={m} type="button" className={`chip ${mode === m ? 'on' : ''}`} aria-pressed={mode === m} onClick={() => swap(m)}>{text}</button>)}</div>}</>
+  if (now && mode === 'sell') return <div className="stack" style={{ gap: 16 }}>{top}<SellForm now={now} close={close} /></div>
   return (
     <form className="stack" style={{ gap: 16 }} onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate(undefined, { onSuccess: close }) }}>
-      <h2>{company(stock.name)}</h2>
-      {now && <div className="row" style={{ gap: 6 }}><button type="button" className={`chip ${more ? '' : 'on'}`} aria-pressed={!more} onClick={() => swap(false)}>Correct the numbers</button><button type="button" className={`chip ${more ? 'on' : ''}`} aria-pressed={more} onClick={() => swap(true)}>I bought more</button></div>}
+      {top}
       <label className="field"><span className="lab">{more ? 'How many more shares' : 'How many shares you own now'}</span><input className="fld num" type="number" min="0.0001" step="any" required autoFocus value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
       <label className="field"><span className="lab">{more ? 'Price for these, in ₹' : 'Average buy price in ₹'}</span><input className="fld num" type="number" min="0.0001" step="any" required value={price} onChange={(e) => setPrice(e.target.value)} /></label>
       {paid > 0 && <p className="lab">{more ? 'This purchase' : 'You paid'}: {rupees(paid, 0)}</p>}
-      {save.error && <p className="error" role="alert">{save.error.message}</p>}
+      {(save.error ?? remove.error) && <p className="error" role="alert">{(save.error ?? remove.error)!.message}</p>}
       <div className="row"><button className="btn" disabled={save.isPending}>Save</button><button type="button" className="btn line" onClick={close}>Cancel</button></div>
+      {now && !more && (sure ? <p className="lab">This deletes the share and keeps no record. If you sold it, use “I sold some”. <button type="button" className="link error" onClick={() => remove.mutate(undefined, { onSuccess: close })}>Yes, delete it</button><button type="button" className="link" onClick={() => setSure(false)}>Keep</button></p>
+        : <button type="button" className="link" style={{ justifySelf: 'start', padding: 0 }} onClick={() => setSure(true)}>Added by mistake? Delete this share</button>)}
     </form>
   )
 }
 
-function ImportForm({ close }: { close: () => void }) {
+function ImportForm({ rows, close }: { rows: Holding[]; close: () => void }) {
   const [found, setFound] = useState<FileResult | null>(null), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false), input = useRef<HTMLInputElement>(null)
   const save = useChange(() => call('/portfolio/import', 'POST', { rows: found!.found }))
   const read = async (f?: File) => {
@@ -108,6 +110,7 @@ function ImportForm({ close }: { close: () => void }) {
       {problem && <p className="error" role="alert">{problem}</p>}
       {found && <>
         {found.found.length > 0 ? <div className="scroll" style={{ maxHeight: 260, overflowY: 'auto' }}><table><thead><tr><th>Company</th><th>Shares</th><th>Average buy ₹</th></tr></thead><tbody>{found.found.map((r) => <tr key={r.symbol}><td>{company(r.name)}</td><td className="num">{shares(r.quantity)}</td><td className="num">{num(r.price)}</td></tr>)}</tbody></table></div> : <p>No shares from this file are in the app.</p>}
+        <MaybeSold rows={rows} found={found.found} />
         {found.missing.length > 0 && <details><summary>{found.missing.length} not included</summary>{found.missing.map((m) => <p key={m.name + m.why}><b className="b">{m.name}</b>: {m.why}</p>)}</details>}
         {found.found.length > 0 && <p className="lab">Saving replaces the numbers of these {found.found.length} companies. Other shares you added stay as they are.</p>}
       </>}

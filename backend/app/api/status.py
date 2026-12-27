@@ -22,7 +22,7 @@ def status():
     source = lambda key: {"ok_at": saved.get(key, {}).get("ok_at"), "error": saved.get(key, {}).get("error")}
     names = lambda test: [{"symbol": m["symbol"], "name": m["name"]} for m in stocks if test(m)]
     return {
-        "prices_date": day, "update": ingest.progress, "market_open": config.market_is_open(), "unread_alerts": unread,
+        "api": config.API, "prices_date": day, "update": ingest.progress, "market_open": config.market_is_open(), "unread_alerts": unread,
         "sources": {"daily": source("daily"), "history": source("history"), "financials": source("financials"), "news": source("news"), "events": source("events"),
                     "live": {**source("live"), "on": live.enabled(), "from": live.source(), "key": bool(config.UPSTOX_TOKEN)}, "telegram": {**source("telegram"), "on": telegram.configured()},
                     "online": {**source("online"), "on": publish.enabled(), "available": publish.FOLDER.exists()}},

@@ -33,6 +33,8 @@ def update() -> bool:
         _looked["at"] = _reports["at"] = time.monotonic()
         ingest.read_reports()
         with db.session() as con:
+            portfolio.credit(con)
+        with db.session() as con:
             stale = ingest.due(con, "financials", 7, core=True)
             never = db.value(con, "SELECT COUNT(*) FROM snapshots") == 0
         if stale and not never:

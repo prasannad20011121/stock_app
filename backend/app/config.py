@@ -12,6 +12,7 @@ DATA_DIR = Path(os.getenv("STOCK_DATA_DIR") or ROOT / "data")
 DB_PATH = DATA_DIR / "stocks.db"
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 
+API = 2  # raised when the screens need a newer server, so they can ask for a restart (see API in frontend/src/api.ts)
 HOST = "127.0.0.1"  # this computer only: the app has no login
 PORT = int(os.getenv("PORT") or 8000)
 

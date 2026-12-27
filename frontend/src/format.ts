@@ -4,6 +4,10 @@ export const DASH = '–'
 export const num = (x: number | null | undefined, digits = 2) =>
   missing(x) ? DASH : x.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace('-', '−')
 export const rupees = (x: number | null | undefined, digits = 2) => (missing(x) ? DASH : '₹' + num(x, digits))
+/** ₹1,23,456 with a sign in front, for gains and losses. */
+export const gain = (x: number | null) => (x === null ? DASH : `${x > 0 ? '+' : x < 0 ? '−' : ''}₹${num(Math.abs(x), 0)}`)
+export const tone = (x: number | null) => (x === null || x === 0 ? '' : x > 0 ? 'up' : 'down')
+export const shares = (x: number) => num(x, Number.isInteger(x) ? 0 : 3)
 export const crore = (x: number | null | undefined) => (missing(x) ? DASH : num(x / 1e7, Math.abs(x) < 1e9 ? 1 : 0))
 export const signed = (x: number | null | undefined, digits = 2) => {
   if (missing(x)) return DASH

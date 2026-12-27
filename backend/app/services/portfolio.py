@@ -1,42 +1,12 @@
-"""The shares the user owns. Everything here stays in the database on this computer: it is never uploaded.
-
-The quantity and average price are what the user or their broker said on one day ('as_of'). A split or bonus after
-that day is applied when reading, so a 5-for-1 split does not look like an 80% loss."""
-from .. import config, db
+"""The Portfolio page: what the owned shares are worth, and facts worth knowing about them. What is owned, sold and
+received is recorded in ledger.py. Everything stays in the database on this computer: it is never uploaded."""
+from .. import db
 from ..analysis.indication import LEVELS
-from . import events, live, scoring
+from . import events, ledger, live, scoring
+from .ledger import credit, holdings, today
 
+__all__ = ["credit", "holdings", "today", "view", "notes", "save_day"]
 BIG_STOCK, BIG_INDUSTRY = 0.25, 0.40  # shares of the money above which it is worth a mention
-
-
-def today() -> str:
-    return config.now_ist().date().isoformat()
-
-
-def holdings(con) -> list[dict]:
-    out = []
-    for h in db.rows(con, "SELECT h.*, s.name, s.industry FROM holdings h JOIN stocks s USING(symbol) ORDER BY h.added_at"):
-        changes = db.rows(con, "SELECT date, ratio FROM splits WHERE symbol=? AND date>? ORDER BY date", (h["symbol"], h["as_of"]))
-        for c in changes:
-            h["quantity"], h["price"] = h["quantity"] * c["ratio"], h["price"] / c["ratio"]
-        h["split_on"] = changes[-1]["date"] if changes else None
-        out.append(h)
-    return out
-
-
-def save(con, symbol: str, quantity: float, price: float) -> None:
-    """Set what is owned now, replacing anything saved for this stock."""
-    con.execute("INSERT INTO holdings(symbol,quantity,price,as_of,added_at) VALUES(?,?,?,?,?) ON CONFLICT(symbol) DO UPDATE SET "
-                "quantity=excluded.quantity, price=excluded.price, as_of=excluded.as_of", (symbol, quantity, price, today(), config.now_ist().isoformat()))
-
-
-def buy(con, symbol: str, quantity: float, price: float) -> None:
-    """Add shares. If the stock is already owned, the average price is worked out again."""
-    have = next((h for h in holdings(con) if h["symbol"] == symbol), None)
-    if have:
-        price = (have["quantity"] * have["price"] + quantity * price) / (have["quantity"] + quantity)
-        quantity += have["quantity"]
-    save(con, symbol, quantity, price)
 
 
 def view(con) -> dict:
@@ -67,10 +37,11 @@ def view(con) -> dict:
     for r in priced:
         industries[r["industry"]] = industries.get(r["industry"], 0) + r["value"]
     rows.sort(key=lambda r: -(r["value"] or 0))
+    past = ledger.totals(con)
     return {
         "rows": rows, "market_open": now["market_open"], "source": now["source"] if now["prices"] else None, "date": max((r["date"] for r in rows if r["date"]), default=None),
         "total": {"paid": paid, "value": total, "gain": total - paid, "gain_pct": (total / paid - 1) * 100 if paid else None,
-                  "today": moved, "today_pct": moved / (total - moved) * 100 if total - moved else None},
+                  "today": moved, "today_pct": moved / (total - moved) * 100 if total - moved else None, **past, "all": total - paid + past["sold"] + past["dividends"]},
         "levels": {k: sum(r["value"] for r in priced if r["indication"] == k) for k in LEVELS},
         "industries": [{"name": k, "value": v, "share": v / total} for k, v in sorted(industries.items(), key=lambda x: -x[1])] if total else [],
         "notes": notes(rows, industries, total), "events": events.coming(con, {r["symbol"]: r["quantity"] for r in rows}, {r["symbol"] for r in rows}), "days": db.rows(con, "SELECT date, paid, value FROM portfolio_days ORDER BY date")}

@@ -32,8 +32,13 @@ export interface Holding {
 }
 export interface PortfolioData {
   rows: Holding[]; market_open: boolean; source: 'upstox' | 'nse' | null; date: string | null
-  total: { paid: number; value: number; gain: number; gain_pct: N; today: number; today_pct: N }
+  total: { paid: number; value: number; gain: number; gain_pct: N; today: number; today_pct: N; sold: number; dividends: number; all: number }
   levels: Record<Level, number>; industries: { name: string; value: number; share: number }[]; notes: { tone: 'good' | 'bad'; text: string }[]; events: CompanyEvent[]; days: { date: string; paid: number; value: number }[]
+}
+export interface Sale { id: number; symbol: string; name: string; date: string; quantity: number; buy_price: number; price: number; from_list: number; profit: number; profit_pct: number }
+export interface HistoryData {
+  sales: Sale[]; dividends: { id: number; symbol: string; name: string; date: string; per_share: N; quantity: N; total: number; source: 'auto' | 'manual' }[]
+  years: { name: string; sold: number; dividends: number }[]
 }
 export interface FileResult { found: { symbol: string; name: string; quantity: number; price: number }[]; missing: { name: string; why: string }[] }
 export interface Peer { symbol: string; name: string; price: N; change_pct: N; market_cap: N; ret12m: N; pe: N; pb: N; roe: N; sales_yoy: N; overall: N; indication: Indication; thin: boolean; self: boolean }
@@ -66,7 +71,10 @@ export interface AlertRule { id: number; kind: 'indication' | 'price_above' | 'p
 export interface SentAlert { id: number; sent_at: string; symbol: string; name: string | null; title: string; message: string; tone: string; delivery: string }
 export interface Source { ok_at: string | null; error: string | null; on?: boolean; available?: boolean; from?: 'upstox' | 'nse' | null; key?: boolean }
 export interface Named { symbol: string; name: string }
+/** The server these screens need. An app that was updated while running still has the older one. */
+export const API = 2
 export interface Status {
+  api?: number
   prices_date: string | null; market_open: boolean; unread_alerts: number
   update: { running: boolean; step: string; done: number; total: number; error: string | null }
   sources: Record<'daily' | 'history' | 'financials' | 'news' | 'events' | 'live' | 'telegram' | 'online', Source>
