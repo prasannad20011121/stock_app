@@ -2,6 +2,8 @@
 setlocal
 title Stock Analyser
 cd /d "%~dp0"
+rem autostart.bat starts the app this way: without opening the browser
+if /i "%~1"=="background" set "NO_BROWSER=1"
 
 set "PY="
 for %%P in ("py -3" "python") do if not defined PY (

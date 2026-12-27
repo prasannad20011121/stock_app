@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ["start.bat", "README.md", ".env.example", "backend/requirements.txt"]
+FILES = ["start.bat", "autostart.bat", "README.md", ".env.example", "backend/requirements.txt"]
 FOLDERS = ["backend/app", "frontend/dist"]
 NEVER = {".env", "stocks.db"}
 

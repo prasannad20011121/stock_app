@@ -20,6 +20,8 @@ npm run build
 
 Keep the black window open while you use the app. Close it to stop. Prices update by themselves after 6:30 pm on trading days, or when you next start the app.
 
+**Start it by itself:** double-click `autostart.bat` and answer Y. From then on, the app starts in a minimised window when you sign in to Windows, without opening the browser. To see it, double-click `start.bat` or open http://127.0.0.1:8000. Run `autostart.bat` again to turn this off, or after you move the folder.
+
 ## Your portfolio
 
 On the **Portfolio** page, add the shares you own to see your gain or loss, the indication of each share, and where your money is.

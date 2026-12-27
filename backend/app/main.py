@@ -81,14 +81,16 @@ def run() -> None:
     address = f"http://{config.HOST}:{config.PORT}"
     if not config.FRONTEND_DIST.exists():
         sys.exit("The screens are not built yet. Run 'npm install' and 'npm run build' in the frontend folder first.")
+    quiet = os.getenv("NO_BROWSER") == "1"
     running = already_running(address)
     if running:
-        print("\n  Stock Analyser is already running. Opening it in your browser.\n")
-        webbrowser.open(address)
+        if not quiet:
+            print("\n  Stock Analyser is already running. Opening it in your browser.\n")
+            webbrowser.open(address)
         return
     if running is False:
         sys.exit(f"\n  Another program is using port {config.PORT}. Add a line like PORT=8010 to the .env file and start again.\n")
     print(f"\n  Stock Analyser is running at {address}\n  Keep this window open. Close it to stop the app.\n")
-    if os.getenv("NO_BROWSER") != "1":
+    if not quiet:
         threading.Timer(1.5, webbrowser.open, (address,)).start()
     uvicorn.run(app, host=config.HOST, port=config.PORT, log_level="warning")

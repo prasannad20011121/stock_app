@@ -167,3 +167,16 @@ def test_empty_app_says_it_is_loading(store):
     assert c.get("/api/dashboard").json() == {"ready": False}
     assert c.get("/api/status").status_code == 200 and c.get("/api/screener").status_code == 200 and c.get("/api/backtest").status_code == 200
     assert c.post("/api/backtest", json={}).status_code == 409
+
+
+@pytest.mark.parametrize("quiet, opened", [("1", []), ("", [f"http://{config.HOST}:{config.PORT}"])])
+def test_starting_twice_opens_the_browser_only_when_asked(monkeypatch, tmp_path, quiet, opened):
+    """autostart.bat starts the app quietly. If it is already running, nothing should pop up."""
+    from app import main
+    seen = []
+    monkeypatch.setenv("NO_BROWSER", quiet)
+    monkeypatch.setattr(config, "FRONTEND_DIST", tmp_path)
+    monkeypatch.setattr(main, "already_running", lambda address: True)
+    monkeypatch.setattr(main.webbrowser, "open", seen.append)
+    main.run()
+    assert seen == opened
