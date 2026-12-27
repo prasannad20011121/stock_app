@@ -127,26 +127,6 @@ def test_official_share_counts_replace_wrong_ones():
     assert later["market_cap"] == pytest.approx(455403140 * 2 * 125)  # a split after NSE's file still counts
 
 
-def test_share_counts_are_read_once_a_day_and_problems_are_harmless(store, monkeypatch):
-    calls = []
-    monkeypatch.setattr(nse, "share_counts", lambda d: calls.append(d) or {"TCS": ("2026-12-24", 5.0)})
-    ingest.refresh_shares()
-    with store.session() as con:
-        store.set_setting(con, "nse_last", "2026-12-24")
-    ingest.refresh_shares()
-    ingest.refresh_shares()
-    assert len(calls) == 1
-
-    def broken(d):
-        raise ValueError("bad file")
-    monkeypatch.setattr(nse, "share_counts", broken)
-    with store.session() as con:
-        store.set_setting(con, "nse_last", "2026-12-28")
-    ingest.refresh_shares()
-    with store.session() as con:
-        assert store.value(con, "SELECT count FROM shares WHERE symbol='TCS'") == 5.0
-
-
 def test_a_one_time_profit_is_not_a_bargain():
     """Kiri Industries, December 2026: a P/E of 0.5 after a court award."""
     points = [{"period": "A", "as_of": "2026-03-31", "metric": "NetIncome", "value": 58e9}]

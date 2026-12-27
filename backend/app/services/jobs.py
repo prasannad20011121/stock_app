@@ -11,6 +11,7 @@ from . import alerts, ingest, portfolio, publish, scoring
 log = logging.getLogger("jobs")
 _busy = threading.Lock()
 _looked = {"at": float("-inf")}  # when the daily file was last asked for
+_reports = {"at": float("-inf")}  # when NSE's daily reports were last asked for
 RETRY = 15 * 60  # seconds between tries while waiting for today's file
 
 
@@ -29,8 +30,8 @@ def update() -> bool:
         ingest.refresh_indices()
         ingest.load_history(missing)
         new_days = ingest.catch_up_daily()
-        _looked["at"] = time.monotonic()
-        ingest.refresh_shares()
+        _looked["at"] = _reports["at"] = time.monotonic()
+        ingest.read_reports()
         with db.session() as con:
             stale = ingest.due(con, "financials", 7, core=True)
             never = db.value(con, "SELECT COUNT(*) FROM snapshots") == 0
@@ -125,15 +126,24 @@ def behind() -> bool:
             return True
         if not db.value(con, "SELECT COUNT(*) FROM snapshots") or db.get_setting(con, "universe_all", False) != config.ALL_STOCKS:
             return True
+        if ingest.reports_due(con) and time.monotonic() - _reports["at"] >= 3600:
+            return True
         return len(ingest.due(con, "financials", 7, core=True)) > 25 or bool(ingest.rest_due(con))
 
 
 def loop(stop: threading.Event) -> None:
     tried = uploaded = -RETRY
+    reminded = float("-inf")
     while not stop.is_set():
         if not _busy.locked() and time.monotonic() - tried >= RETRY and behind():
             tried = time.monotonic()
             update()
+        if not _busy.locked() and time.monotonic() - reminded >= RETRY:
+            reminded = time.monotonic()
+            try:
+                alerts.check_events()
+            except Exception:
+                log.exception("reminders failed")
         if not _busy.locked() and time.monotonic() - uploaded >= RETRY and publish.needed():
             uploaded = time.monotonic()
             publish.publish()

@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { type Bar, call, type News, type Peers, type Results, type Stock, useChange, useGet, useLive } from '../api'
 import { ago, clock, company, crore, day, DASH, industry, month, num, rupees, share } from '../format'
 import { Columns } from '../parts/charts'
+import { EventRows } from '../parts/events'
 import { useTab } from '../parts/Layout'
 import { Owned } from './Portfolio'
 import { PriceChart } from '../parts/PriceChart'
@@ -57,6 +58,10 @@ export function StockPage() {
         <div className="grid" style={{ gridTemplateRows: 'auto 1fr' }}><Card title="Reasons for"><Why list={s.for} good none="Nothing stands out in its favour right now." /></Card><Card title="Reasons against"><Why list={s.against} none="Nothing stands out against it right now." /></Card></div>
       </div>
       <div className="grid c3 facts"><Card title="Quarterly results" note="₹ crore"><Bars rows={s.quarters} /></Card><Card title="Key numbers" note={s.results_date ? `Results to ${month(s.results_date)}` : undefined}><KeyNumbers s={s} /></Card><Card title="Latest news">{headlines(4)}</Card></div>
+      {s.events.coming.length + s.events.past.length > 0 && <Card title="Dates to know" note="from NSE">
+        {s.events.coming.length ? <EventRows events={s.events.coming} dated /> : <p className="lab">No new dates are announced yet.</p>}
+        {s.events.past.length > 0 && <details style={{ marginTop: 14 }}><summary>Last 3 months</summary><div style={{ marginTop: 12 }}><EventRows events={s.events.past} dated /></div></details>}
+      </Card>}
       <Similar symbol={symbol} />
     </>}
     {tab === 'financials' && <>

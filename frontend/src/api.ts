@@ -21,8 +21,11 @@ export interface Stock extends Omit<Brief, 'spark'> {
   date: string; pb: N; roce: N; debt_equity: N; roa: N; equity_assets: N; interest_cover: N; lender: boolean; loss: boolean
   peer_pe: N; peer_pb: N; peer_roe: N; peer_roce: N; peer_debt_equity: N; low52: N; high52: N; sma200: N; sales_yoy: N; profit_yoy: N
   profit_basis: string; results_date: string | null; series: string; one_time: boolean; odd_year: boolean; results_old: boolean; converted: boolean; for: string[]; against: string[]
-  since: string | null; since_is_start: boolean; quarters: Results[]; years: Results[]; watching: boolean; owned: { quantity: number; price: number } | null
+  since: string | null; since_is_start: boolean; quarters: Results[]; years: Results[]; events: { coming: CompanyEvent[]; past: CompanyEvent[] }; watching: boolean; owned: { quantity: number; price: number } | null
 }
+export interface CompanyEvent { symbol: string; name: string; date: string; kind: string; title: string; detail: string; owned: boolean; watched?: boolean; cash: N }
+export interface CalendarEvent extends CompanyEvent { watched: boolean; size: N; indication: Indication | null; overall: N }
+export interface CalendarData { today: string; read: string | null; loading: boolean; reminders: boolean; events: CalendarEvent[] }
 export interface Holding {
   symbol: string; name: string; industry: string; quantity: number; buy_price: number; split_on: string | null; price: N; change_pct: N; paid: number; value: N
   gain: N; gain_pct: N; today: N; share: N; overall: N; indication: Indication | null; was: Indication | null; thin: boolean; why: string | null
@@ -30,7 +33,7 @@ export interface Holding {
 export interface PortfolioData {
   rows: Holding[]; market_open: boolean; source: 'upstox' | 'nse' | null; date: string | null
   total: { paid: number; value: number; gain: number; gain_pct: N; today: number; today_pct: N }
-  levels: Record<Level, number>; industries: { name: string; value: number; share: number }[]; notes: { tone: 'good' | 'bad'; text: string }[]; days: { date: string; paid: number; value: number }[]
+  levels: Record<Level, number>; industries: { name: string; value: number; share: number }[]; notes: { tone: 'good' | 'bad'; text: string }[]; events: CompanyEvent[]; days: { date: string; paid: number; value: number }[]
 }
 export interface FileResult { found: { symbol: string; name: string; quantity: number; price: number }[]; missing: { name: string; why: string }[] }
 export interface Peer { symbol: string; name: string; price: N; change_pct: N; market_cap: N; ret12m: N; pe: N; pb: N; roe: N; sales_yoy: N; overall: N; indication: Indication; thin: boolean; self: boolean }
@@ -66,7 +69,7 @@ export interface Named { symbol: string; name: string }
 export interface Status {
   prices_date: string | null; market_open: boolean; unread_alerts: number
   update: { running: boolean; step: string; done: number; total: number; error: string | null }
-  sources: Record<'daily' | 'history' | 'financials' | 'news' | 'live' | 'telegram' | 'online', Source>
+  sources: Record<'daily' | 'history' | 'financials' | 'news' | 'events' | 'live' | 'telegram' | 'online', Source>
   health: { total: number; smaller: number; thin: number; rated: number; old_results: Named[]; no_results: Named[]; repaired: Named[] }
   weights: Weights
 }

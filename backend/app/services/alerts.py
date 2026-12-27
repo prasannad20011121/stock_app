@@ -1,10 +1,11 @@
 """Decides when to alert, writes every alert to the log, and sends it to Telegram if set up."""
 import logging
+from datetime import timedelta
 
 from .. import config, db
 from ..analysis.indication import LEVELS, NO_DATA, money
 from ..providers import telegram
-from . import scoring
+from . import events, portfolio, scoring
 
 log = logging.getLogger("alerts")
 MARK = {"Strong": "▲▲", "Positive": "▲", "Neutral": "■", "Weak": "▼", "Avoid": "▼▼"}
@@ -60,6 +61,31 @@ def check_indications() -> int:
             text += "\n\nWhy: " + ". ".join(why) + "."
         sent += fire(c["symbol"], "indication", f"{MARK[c['now']]} {m['name']} is now {c['now']}", text, c["now"].lower(),
                      f"indication:{c['symbol']}:{days[0]}")
+    return sent
+
+
+def check_events() -> int:
+    """Remind about events of owned and watched shares: the evening before, or on the day if the app was closed then."""
+    now = config.now_ist()
+    if now.hour < 7:
+        return 0
+    first = last = now.date()
+    if now.hour >= 18:
+        last += timedelta(days=1)
+        while last.weekday() >= 5:  # on Friday evening, look ahead to Monday
+            last += timedelta(days=1)
+    with db.session() as con:
+        if not db.get_setting(con, "reminders", True):
+            return 0
+        owned = {h["symbol"]: h["quantity"] for h in portfolio.holdings(con)}
+        follow = owned.keys() | {r[0] for r in con.execute("SELECT symbol FROM watchlist")}
+        found = events.between(con, first, last, owned, follow)
+    sent = 0
+    for e in found:
+        days = (events.date.fromisoformat(e["date"]) - first).days
+        when = {0: "Today", 1: "Tomorrow"}.get(days, "Coming up")
+        text = f"{when}, {events.date.fromisoformat(e['date']):%A %d %B}." + (" You own this share." if e["owned"] else "") + (f"\n{e['detail']}" if e["detail"] else "")
+        sent += fire(e["symbol"], "event", f"{e['name']}: {e['title']}", text, "neutral", f"event:{e['symbol']}:{e['date']}:{e['title']}")
     return sent
 
 

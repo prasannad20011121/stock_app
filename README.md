@@ -32,6 +32,15 @@ On the **Portfolio** page, add the shares you own to see your gain or loss, the 
 
 Your portfolio stays in the `data` folder on this computer. It is never uploaded and is not on the online page. Two things do go out: price requests to NSE or Upstox name the shares (not how many you have), and a Telegram alert, if you set that up, says that you own the share. Gains leave out dividends, brokerage and tax.
 
+## Calendar
+
+The **Calendar** page shows result dates, dividends, splits, bonus shares, rights issues and buybacks. The shares you own or watch come first, with the dividend you would get. The same dates are on each stock's page and on your Portfolio page.
+
+- **Source:** NSE's daily report. The first time, the app reads the last 60 days, which takes about 2 minutes. After that it reads one report each evening.
+- **Reminders:** you get an alert the evening before an event of a share you own or watch. If the app was closed that evening, you get it on the day. Turn this off at the top of the Calendar page.
+- **When dates appear:** companies announce most result dates about a week before. NSE lists dividends, splits and bonus shares only a few days before, usually 3 or 4.
+- **Changes:** a changed or cancelled date is corrected when NSE's next report arrives. Check the company's notice before you act on a date.
+
 ## Prices during the day
 
 While the market is open, the app shows near-live prices for the stock you are viewing, your portfolio, your watchlist and your price alerts. They come from [NSE's own free server](https://www.nseindia.in/nse-mcp), are about 1 to 3 minutes behind, and need no key. The time beside the price is the time NSE gives. Scores always use closing prices.

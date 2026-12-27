@@ -5,7 +5,7 @@ import { company, day, moment } from '../format'
 import { useTab } from '../parts/Layout'
 import { Card, CountRing, Icon, type IconName, Loading, Problem } from '../parts/ui'
 
-const SOURCES: [keyof Data['sources'], string, string, IconName][] = [['daily', 'Daily prices', 'NSE daily file', 'up'], ['history', 'Price history', 'Yahoo Finance', 'back'], ['financials', 'Company results', 'Yahoo Finance', 'data'], ['news', 'News', 'Google News', 'news'], ['live', 'Prices during the day', 'NSE, 1 to 3 minutes behind', 'zap'], ['telegram', 'Phone alerts', 'Telegram bot, optional', 'phone']]
+const SOURCES: [keyof Data['sources'], string, string, IconName][] = [['daily', 'Daily prices', 'NSE daily file', 'up'], ['history', 'Price history', 'Yahoo Finance', 'back'], ['financials', 'Company results', 'Yahoo Finance', 'data'], ['events', 'Calendar', 'NSE daily report', 'cal'], ['news', 'News', 'Google News', 'news'], ['live', 'Prices during the day', 'NSE, 1 to 3 minutes behind', 'zap'], ['telegram', 'Phone alerts', 'Telegram bot, optional', 'phone']]
 
 export function Status() {
   const [tab, tabs] = useTab({ data: 'Data', settings: 'Settings' }), { data: s, error, refetch } = useStatus(), update = useChange(() => call('/status/update', 'POST'))
@@ -16,7 +16,7 @@ export function Status() {
   return <>
     {tabs}
     <div><div className="head"><h2>Where the data comes from{s.prices_date && <small>Prices up to {day(s.prices_date)}</small>}</h2><button className="btn" disabled={s.update.running || update.isPending} onClick={() => update.mutate()}>{s.update.running ? 'Updating…' : 'Update now'}</button></div>
-      <div className="grid c6">{SOURCES.map(([key, name, from, icon]) => <Tile key={key} name={name} from={key === 'live' && s.sources.live.from === 'upstox' ? 'Upstox, live' : from} icon={icon} s={s.sources[key]} />)}</div></div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(132px, 1fr))' }}>{SOURCES.map(([key, name, from, icon]) => <Tile key={key} name={name} from={key === 'live' && s.sources.live.from === 'upstox' ? 'Upstox, live' : from} icon={icon} s={s.sources[key]} />)}</div></div>
     <div className="grid c2">
       <Card title="Data health"><div className="row wrap" style={{ gap: 30, marginTop: 6, alignItems: 'flex-start' }}><CountRing value={h.rated} total={h.total} label="stocks" /><div className="stack" style={{ flex: 1, minWidth: 230 }}><p>have enough data for an indication.{h.smaller > 0 && <span className="lab"> {h.smaller.toLocaleString('en-IN')} of them are smaller companies outside the Nifty 500, and {h.thin.toLocaleString('en-IN')} hardly trade, so they are never better than Neutral.</span>}</p>
         <Check name="Results older than 6 months" list={h.old_results} about="Yahoo has no newer results for these, so their Quality and Valuation may be out of date." />

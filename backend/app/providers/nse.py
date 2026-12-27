@@ -86,17 +86,28 @@ def parse_shares(text: str) -> dict[str, tuple[str, float]]:
     return out
 
 
-def share_counts(day: date) -> dict[str, tuple[str, float]]:
-    """How many shares each company has, straight from NSE. Yahoo's counts can be wrong after a split or bonus."""
+def report(day: date) -> dict[str, str] | None:
+    """The files needed from NSE's daily report: 'mcap' (share counts), 'bc' (dividends and splits) and 'bm' (board
+    meetings). None when there is no report for that day."""
     r = _get(REPORTS.format(day))
+    if r.status_code == 404:
+        return None
     r.raise_for_status()
     if len(r.content) > 20_000_000:
         raise ValueError("NSE's daily report is far larger than expected")
+    out = {}
     with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-        name = next((n for n in z.namelist() if n.lower().startswith("mcap")), None)
-        if not name or z.getinfo(name).file_size > 20_000_000:
-            raise ValueError("NSE's daily report has no market value file")
-        found = parse_shares(z.read(name).decode("utf-8", "replace"))
+        for part in ("mcap", "bc", "bm"):
+            name = next((n for n in z.namelist() if n.lower().startswith(part)), None)
+            if not name or z.getinfo(name).file_size > 20_000_000:
+                raise ValueError(f"NSE's daily report has no '{part}' file")
+            out[part] = z.read(name).decode("cp1252", "replace")
+    return out
+
+
+def share_counts(text: str) -> dict[str, tuple[str, float]]:
+    """How many shares each company has, straight from NSE. Yahoo's counts can be wrong after a split or bonus."""
+    found = parse_shares(text)
     if len(found) < 1500:
         raise ValueError(f"NSE's market value file looks wrong: only {len(found)} companies")
     return found

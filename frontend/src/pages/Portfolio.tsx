@@ -1,7 +1,9 @@
 import { type FormEvent, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { call, type FileResult, type Holding, type Level, type Named, type PortfolioData, useChange, useGet } from '../api'
 import { company, day, industry, num, rupees, signed } from '../format'
 import { Lines } from '../parts/charts'
+import { EventRows } from '../parts/events'
 import { useTab } from '../parts/Layout'
 import { Search } from '../parts/Search'
 import { Card, Change, Icon, levelColor, Loading, Pill, Problem, SmallRing, useOpen } from '../parts/ui'
@@ -33,7 +35,10 @@ export function Portfolio() {
         <Card><div className="lab">{p.source ? 'Today' : p.date ? `On ${day(p.date, false)}` : 'Latest day'}</div><div className={`num b ${tone(t.today)}`} style={{ fontSize: 31, lineHeight: 1.25 }}>{gain(t.today)}</div><Change value={t.today_pct} /></Card>
         <Card><div className="lab">You paid</div><div className="num b" style={{ fontSize: 31, lineHeight: 1.25 }}>{rupees(t.paid, 0)}</div><span className="lab">for {p.rows.length} {p.rows.length === 1 ? 'company' : 'companies'}</span></Card>
       </div>
+      <div className={`grid ${p.events.length ? 'c2' : ''}`}>
       {p.notes.length > 0 && <Card title="Worth knowing"><ul className="why">{p.notes.map((n) => <li key={n.text}><i style={{ background: n.tone === 'good' ? 'var(--upf)' : 'var(--dnf)' }} aria-hidden>{n.tone === 'good' ? '✓' : '!'}</i><span>{n.text}</span></li>)}</ul></Card>}
+      {p.events.length > 0 && <Card title="Coming up" right={<Link className="link" to="/calendar">Open the calendar</Link>}><EventRows events={p.events.slice(0, 4)} dated named /></Card>}
+      </div>
       {tab === 'shares' ? <Card title="My shares" right={adding}>
         <div className="scroll"><table>
           <thead><tr><th>Company</th><th>Shares</th><th>Average buy ₹</th><th>Price ₹</th><th>Latest day</th><th>Value ₹</th><th>Gain or loss</th><th>Share of money</th><th className="left" style={{ paddingLeft: 22 }}>Indication</th><th /></tr></thead>

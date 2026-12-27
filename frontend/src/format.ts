@@ -17,6 +17,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const date = (s: string) => new Date(s.length === 10 ? s + 'T00:00:00' : s)
 export const day = (s: string | null | undefined, year = true) =>
   s ? `${date(s).getDate()} ${MONTHS[date(s).getMonth()]}${year ? ` ${date(s).getFullYear()}` : ''}` : DASH
+/** Mon 12 Jan */
+export const weekday = (s: string) => `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date(s).getDay()]} ${day(s, false)}`
 export const month = (s: string) => `${MONTHS[date(s).getMonth()]} ${s.slice(2, 4)}`
 export const moment = (s: string | null | undefined) =>
   s ? `${day(s, false)}, ${date(s).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()}` : DASH

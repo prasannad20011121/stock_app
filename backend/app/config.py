@@ -27,6 +27,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 HISTORY_YEARS = 10
 YAHOO_DELAY = 1.0  # seconds between requests, to stay polite
+NSE_DELAY = 0.7
 NSE_READY = time(18, 30)  # the daily file is normally out by now
 MARKET_OPEN, MARKET_CLOSE = time(9, 15), time(15, 30)
 LAST_PRICES = time(15, 45)  # keep asking a little longer, because NSE's free prices run a few minutes behind

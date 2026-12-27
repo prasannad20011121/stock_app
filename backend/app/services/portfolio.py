@@ -4,7 +4,7 @@ The quantity and average price are what the user or their broker said on one day
 that day is applied when reading, so a 5-for-1 split does not look like an 80% loss."""
 from .. import config, db
 from ..analysis.indication import LEVELS
-from . import live, scoring
+from . import events, live, scoring
 
 BIG_STOCK, BIG_INDUSTRY = 0.25, 0.40  # shares of the money above which it is worth a mention
 
@@ -73,7 +73,7 @@ def view(con) -> dict:
                   "today": moved, "today_pct": moved / (total - moved) * 100 if total - moved else None},
         "levels": {k: sum(r["value"] for r in priced if r["indication"] == k) for k in LEVELS},
         "industries": [{"name": k, "value": v, "share": v / total} for k, v in sorted(industries.items(), key=lambda x: -x[1])] if total else [],
-        "notes": notes(rows, industries, total), "days": db.rows(con, "SELECT date, paid, value FROM portfolio_days ORDER BY date")}
+        "notes": notes(rows, industries, total), "events": events.coming(con, {r["symbol"]: r["quantity"] for r in rows}, {r["symbol"] for r in rows}), "days": db.rows(con, "SELECT date, paid, value FROM portfolio_days ORDER BY date")}
 
 
 def _names(rows: list[dict]) -> str:

@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 from .. import config, db
 from ..analysis.indication import LEVELS, NO_DATA
 from ..providers import news as news_feed
-from ..services import live, peers, portfolio, scoring
+from ..services import events, live, peers, portfolio, scoring
 from .common import brief, known, previous_indication
 
 router = APIRouter()
@@ -85,11 +85,13 @@ def stock(symbol: str):
         for r in con.execute("SELECT * FROM financials WHERE symbol=? ORDER BY as_of", (symbol,)):
             results[r["period"]].setdefault(r["as_of"], {"date": r["as_of"]})[r["metric"]] = r["value"]
         owned = next((h for h in portfolio.holdings(con) if h["symbol"] == symbol), None)
+        quantity, now = {symbol: owned["quantity"]} if owned else {}, events.today()
+        coming, past = events.coming(con, quantity, {symbol}), events.between(con, now - timedelta(days=90), now - timedelta(days=1), {}, {symbol})
         watching = db.one(con, "SELECT note FROM watchlist WHERE symbol=?", (symbol,))
     m.pop("spark", None)
     return {**m, "since": since, "since_is_start": bool(history) and since == history[0]["date"], "history": history,
             "quarters": [q for q in results["Q"].values() if "NetIncome" in q or "OperatingRevenue" in q][-5:], "years": list(results["A"].values())[-5:],
-            "watching": watching is not None, "owned": {"quantity": owned["quantity"], "price": owned["price"]} if owned else None}
+            "events": {"coming": coming, "past": past[-4:][::-1]}, "watching": watching is not None, "owned": {"quantity": owned["quantity"], "price": owned["price"]} if owned else None}
 
 
 @router.get("/stocks/{symbol}/peers")

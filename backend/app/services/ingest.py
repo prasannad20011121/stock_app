@@ -1,11 +1,13 @@
 """Fills the database: stock list, price history, daily files, financials. Safe to stop and restart."""
 import logging
+import time
 from datetime import date, datetime, timedelta
 
 from .. import config, db
 from ..analysis.industries import UNKNOWN, translate
 from ..analysis.repair import apply_breaks, find_breaks
-from ..providers import nse, yahoo
+from ..providers import nse, nse_events, yahoo
+from . import events
 
 log = logging.getLogger("ingest")
 GAP = 0.05  # an opening price this far from the previous close may be a split, so history is reloaded
@@ -230,20 +232,48 @@ def catch_up_daily() -> int:
     return added
 
 
-def refresh_shares() -> None:
-    """Read the official number of shares, once for each new trading day. The app works without it, using Yahoo's."""
+EVENT_DAYS = 60  # how far back to read the first time: results are announced up to about 7 weeks ahead
+
+
+def reports_due(con) -> bool:
+    last, seen = db.get_setting(con, "nse_last"), db.get_setting(con, "reports_read")
+    return bool(last) and (not seen or seen < last)
+
+
+def read_reports() -> None:
+    """Read NSE's daily report for every day not read yet: company events, and the official number of shares.
+    The app works without it, using Yahoo's share counts."""
     with db.session() as con:
-        last, have = db.get_setting(con, "nse_last"), db.value(con, "SELECT MAX(date) FROM shares")
-    if not last or (have and have >= last):
-        return
-    step("Reading share counts")
-    try:
-        found = nse.share_counts(date.fromisoformat(last))
-    except Exception as e:
-        log.warning("share counts: %r", e)
-        return
-    with db.session() as con:
-        con.executemany("INSERT OR REPLACE INTO shares VALUES(?,?,?)", [(s, day, n) for s, (day, n) in found.items()])
+        if not reports_due(con):
+            return
+        last, seen = date.fromisoformat(db.get_setting(con, "nse_last")), db.get_setting(con, "reports_read")
+    day = last - timedelta(days=EVENT_DAYS)
+    if seen:
+        day = max(day, date.fromisoformat(seen) + timedelta(days=1))
+    step("Reading company events", (last - day).days + 1)
+    while day <= last:
+        try:
+            found = nse.report(day)
+            if found:
+                actions, meetings = nse_events.parse_actions(found["bc"]), nse_events.parse_meetings(found["bm"])
+                shares = nse.share_counts(found["mcap"]) if day == last else {}
+                with db.session() as con:
+                    events.save(con, day.isoformat(), actions, meetings)
+                    con.executemany("INSERT OR REPLACE INTO shares VALUES(?,?,?)", [(s, d, n) for s, (d, n) in shares.items()])
+        except Exception as e:
+            log.warning("daily report of %s: %r", day, e)
+            with db.session() as con:
+                db.mark_source(con, "events", error=f"NSE's report of {day:%d %b} could not be read ({type(e).__name__})")
+            return  # try the same day again later, because the reports must be read in order
+        if not found and day == last:
+            return  # today's report comes a little later than the prices
+        with db.session() as con:
+            db.set_setting(con, "reports_read", day.isoformat())
+            db.mark_source(con, "events")
+        progress["done"] += 1
+        day += timedelta(days=1)
+        if day <= last:
+            time.sleep(config.NSE_DELAY)
 
 
 def check_splits() -> int:

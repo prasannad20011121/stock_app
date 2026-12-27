@@ -116,6 +116,7 @@ def test_app_does_not_keep_asking_on_a_holiday(store, monkeypatch):
         con.execute("INSERT INTO fetches(symbol,kind,ok_at) VALUES('KOTAKBANK','financials','2026-12-24T10:00:00+05:30')")
         store.set_setting(con, "universe_all", config.ALL_STOCKS)
         store.set_setting(con, "formula", scoring.FORMULA)
+        store.set_setting(con, "reports_read", "2026-12-24")
         con.execute("UPDATE stocks SET business='Banks'")
     assert jobs.behind()
     assert ingest.catch_up_daily() == 0
