@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from .. import config, db
 from ..providers import yahoo
-from . import alerts, ingest, publish, scoring
+from . import alerts, ingest, portfolio, publish, scoring
 
 log = logging.getLogger("jobs")
 _busy = threading.Lock()
@@ -91,6 +91,7 @@ def _score(new_days: int) -> None:
         alerts.check_indications()
         with db.session() as con:
             closes = {m["symbol"]: m["price"] for m in scoring.snapshots(con) if m["price"]}
+            portfolio.save_day(con)
         alerts.check_prices(closes)
 
 

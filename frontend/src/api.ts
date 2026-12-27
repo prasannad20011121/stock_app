@@ -21,8 +21,18 @@ export interface Stock extends Omit<Brief, 'spark'> {
   date: string; pb: N; roce: N; debt_equity: N; roa: N; equity_assets: N; interest_cover: N; lender: boolean; loss: boolean
   peer_pe: N; peer_pb: N; peer_roe: N; peer_roce: N; peer_debt_equity: N; low52: N; high52: N; sma200: N; sales_yoy: N; profit_yoy: N
   profit_basis: string; results_date: string | null; series: string; one_time: boolean; odd_year: boolean; results_old: boolean; converted: boolean; for: string[]; against: string[]
-  since: string | null; since_is_start: boolean; quarters: Results[]; years: Results[]; watching: boolean
+  since: string | null; since_is_start: boolean; quarters: Results[]; years: Results[]; watching: boolean; owned: { quantity: number; price: number } | null
 }
+export interface Holding {
+  symbol: string; name: string; industry: string; quantity: number; buy_price: number; split_on: string | null; price: N; change_pct: N; paid: number; value: N
+  gain: N; gain_pct: N; today: N; share: N; overall: N; indication: Indication | null; was: Indication | null; thin: boolean; why: string | null
+}
+export interface PortfolioData {
+  rows: Holding[]; market_open: boolean; source: 'upstox' | 'nse' | null; date: string | null
+  total: { paid: number; value: number; gain: number; gain_pct: N; today: number; today_pct: N }
+  levels: Record<Level, number>; industries: { name: string; value: number; share: number }[]; notes: { tone: 'good' | 'bad'; text: string }[]; days: { date: string; paid: number; value: number }[]
+}
+export interface FileResult { found: { symbol: string; name: string; quantity: number; price: number }[]; missing: { name: string; why: string }[] }
 export interface Peer { symbol: string; name: string; price: N; change_pct: N; market_cap: N; ret12m: N; pe: N; pb: N; roe: N; sales_yoy: N; overall: N; indication: Indication; thin: boolean; self: boolean }
 export interface Peers { group: string | null; industry: string; total: number; rows: Peer[]; middle: Record<'ret12m' | 'pe' | 'pb' | 'roe' | 'sales_yoy', N> }
 export interface Bar { date: string; open: number; high: number; low: number; close: number; volume: N; sma50: N; sma200: N }

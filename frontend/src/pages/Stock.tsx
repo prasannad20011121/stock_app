@@ -4,6 +4,7 @@ import { type Bar, call, type News, type Peers, type Results, type Stock, useCha
 import { ago, clock, company, crore, day, DASH, industry, month, num, rupees, share } from '../format'
 import { Columns } from '../parts/charts'
 import { useTab } from '../parts/Layout'
+import { Owned } from './Portfolio'
 import { PriceChart } from '../parts/PriceChart'
 import { Card, Change, Icon, Loading, mark, Pill, Problem, ScoreRing, SmallRing, useOpen } from '../parts/ui'
 
@@ -31,6 +32,7 @@ export function StockPage() {
         <div className="row" style={{ fontSize: 18, marginTop: 2 }}><Change value={change} />{quote && live ? <span className={`live ${live.market_open ? '' : 'off'}`} title={live.source === 'nse' ? 'From NSE, about 1 to 3 minutes behind the market' : undefined}>{!live.market_open ? `Last price today, ${clock(quote.time)}` : live.source === 'upstox' ? 'Live' : `NSE price at ${clock(quote.time)}`}</span> : <span className="live off">Closing price, {day(s.date, false)}</span>}</div>
         <div className="range"><div style={{ width: `${spot}%` }} /><i style={{ left: `${spot}%` }} /></div>
         <div className="row spread lab" style={{ marginTop: 9 }}><span>Year low {rupees(s.low52, 0)}</span><span>Year high {rupees(s.high52, 0)}</span></div>
+        {s.owned && <Owned owned={s.owned} price={price} />}
       </div>
       <div className="row wrap" style={{ gap: 22 }}>
         <ScoreRing s={s} size={172} width={13} font={45} />

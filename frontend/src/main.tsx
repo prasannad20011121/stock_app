@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Backtest } from './pages/Backtest'
 import { Dashboard } from './pages/Dashboard'
+import { Portfolio } from './pages/Portfolio'
 import { Screener } from './pages/Screener'
 import { Status } from './pages/Status'
 import { StockPage } from './pages/Stock'
@@ -17,7 +18,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route index element={<Dashboard />} /><Route path="stock/:symbol" element={<StockPage />} /><Route path="screener" element={<Screener />} />
+          <Route index element={<Dashboard />} /><Route path="stock/:symbol" element={<StockPage />} /><Route path="portfolio" element={<Portfolio />} /><Route path="screener" element={<Screener />} />
           <Route path="backtest" element={<Backtest />} /><Route path="watchlist" element={<Watchlist />} /><Route path="status" element={<Status />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

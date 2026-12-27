@@ -20,9 +20,21 @@ npm run build
 
 Keep the black window open while you use the app. Close it to stop. Prices update by themselves after 6:30 pm on trading days, or when you next start the app.
 
+## Your portfolio
+
+On the **Portfolio** page, add the shares you own to see your gain or loss, the indication of each share, and where your money is.
+
+- **Add by hand:** search for the share, then enter how many you have and your average buy price.
+- **Import:** download your holdings statement from Groww, Zerodha or another broker as Excel (.xlsx) or CSV, then press **Import from broker**. You see what was found before anything is saved. Funds, ETFs, bonds and SME shares are left out.
+- **After you sell or buy more:** press **Change** on that share, or import a new file. Shares missing from a new file are not removed, so remove sold shares yourself.
+- **Splits and bonus shares:** these are applied for you when they happen after the day you added the share.
+- **Alerts:** you are told when the indication of a share you own changes.
+
+Your portfolio stays in the `data` folder on this computer. It is never uploaded and is not on the online page. Two things do go out: price requests to NSE or Upstox name the shares (not how many you have), and a Telegram alert, if you set that up, says that you own the share. Gains leave out dividends, brokerage and tax.
+
 ## Prices during the day
 
-While the market is open, the app shows near-live prices for the stock you are viewing, your watchlist and your price alerts. They come from [NSE's own free server](https://www.nseindia.in/nse-mcp), are about 1 to 3 minutes behind, and need no key. The time beside the price is the time NSE gives. Scores always use closing prices.
+While the market is open, the app shows near-live prices for the stock you are viewing, your portfolio, your watchlist and your price alerts. They come from [NSE's own free server](https://www.nseindia.in/nse-mcp), are about 1 to 3 minutes behind, and need no key. The time beside the price is the time NSE gives. Scores always use closing prices.
 
 NSE offers this for information and learning, not for trading, advice or commercial products. The app asks for each stock at most once a minute and does not save the answers. To turn it off, add `NSE_LIVE=off` to your `.env` file.
 

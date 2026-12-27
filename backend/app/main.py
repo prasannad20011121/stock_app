@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db
-from .api import personal, status, stocks
+from .api import personal, portfolio, status, stocks
 from .services import jobs, live
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
@@ -45,7 +45,7 @@ async def own_pages_only(request: Request, call_next):
     return await call_next(request)
 
 
-for part in (stocks, personal, status):
+for part in (stocks, personal, portfolio, status):
     app.include_router(part.router, prefix="/api")
 
 

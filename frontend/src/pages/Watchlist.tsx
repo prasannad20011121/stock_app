@@ -48,9 +48,9 @@ function Rules({ rules }: { rules: AlertRule[] }) {
   const all = useChange(() => call('/alerts', 'POST', { kind: 'indication' }))
   return (
     <Card title="My alerts">
-      <div className="stack" style={{ gap: 17 }}>{rules.map((r) => <div key={r.id} className="row spread"><div><div className="b">{r.symbol ? company(r.name ?? r.symbol) : 'All watchlist stocks'}</div><div className="lab">{what(r)}</div></div><span className="row"><button className="link" onClick={() => remove.mutate(r.id)}>Delete</button><Switch on={!!r.enabled} label={`${r.symbol ?? 'All watchlist stocks'}: ${what(r)}`} onChange={(enabled) => flip.mutate({ id: r.id, enabled })} /></span></div>)}</div>
+      <div className="stack" style={{ gap: 17 }}>{rules.map((r) => <div key={r.id} className="row spread"><div><div className="b">{r.symbol ? company(r.name ?? r.symbol) : 'My watchlist and portfolio'}</div><div className="lab">{what(r)}</div></div><span className="row"><button className="link" onClick={() => remove.mutate(r.id)}>Delete</button><Switch on={!!r.enabled} label={`${r.symbol ?? 'My watchlist and portfolio'}: ${what(r)}`} onChange={(enabled) => flip.mutate({ id: r.id, enabled })} /></span></div>)}</div>
       {!rules.length && <p className="lab">You have no alerts.</p>}
-      <div className="row wrap" style={{ marginTop: 20 }}><button className="btn line" onClick={() => dialog.current?.showModal()}><Icon name="bell" size={16} />New alert</button>{!rules.some((r) => r.kind === 'indication' && !r.symbol) && <button className="btn line" onClick={() => all.mutate()}>Follow my whole watchlist</button>}</div>
+      <div className="row wrap" style={{ marginTop: 20 }}><button className="btn line" onClick={() => dialog.current?.showModal()}><Icon name="bell" size={16} />New alert</button>{!rules.some((r) => r.kind === 'indication' && !r.symbol) && <button className="btn line" onClick={() => all.mutate()}>Follow my watchlist and portfolio</button>}</div>
       <dialog ref={dialog} onClose={() => setStock(null)} aria-label="New alert">{stock ? <AlertForm symbol={stock.symbol} price={null} close={close} /> : <div className="stack" style={{ minHeight: 300, alignContent: 'start' }}><h2>Which stock?</h2><Search onPick={setStock} /><button className="btn line" style={{ justifySelf: 'start' }} onClick={close}>Cancel</button></div>}</dialog>
     </Card>
   )

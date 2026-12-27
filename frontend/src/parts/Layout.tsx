@@ -26,7 +26,7 @@ class Guard extends Component<{ children: ReactNode }, { broken: boolean }> {
   }
 }
 
-const PAGES: [string, string, IconName][] = [['/', 'Dashboard', 'grid'], ['/screener', 'Screener', 'filter'], ['/backtest', 'Backtest', 'back'], ['/watchlist', 'Watchlist', 'star'], ['/status', 'Data status', 'data']]
+const PAGES: [string, string, IconName][] = [['/', 'Dashboard', 'grid'], ['/portfolio', 'Portfolio', 'bag'], ['/screener', 'Screener', 'filter'], ['/backtest', 'Backtest', 'back'], ['/watchlist', 'Watchlist', 'star'], ['/status', 'Data status', 'data']]
 
 export function Layout() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'dark')

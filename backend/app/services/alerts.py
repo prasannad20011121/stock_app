@@ -41,10 +41,11 @@ def check_indications() -> int:
             return 0
         follow = {r["symbol"] for r in rules if r["symbol"]}
         if any(r["symbol"] is None for r in rules):
-            follow |= {r[0] for r in con.execute("SELECT symbol FROM watchlist")}
+            follow |= {r[0] for r in con.execute("SELECT symbol FROM watchlist UNION SELECT symbol FROM holdings")}
         changed = db.rows(con, "SELECT a.symbol, a.indication AS now, b.indication AS was, a.momentum, b.momentum AS momentum_was "
                                "FROM scores a JOIN scores b ON a.symbol=b.symbol AND b.date=? WHERE a.date=? "
                                "AND a.indication<>b.indication", (days[1], days[0]))
+        owned = {r[0] for r in con.execute("SELECT symbol FROM holdings")}
         facts = {c["symbol"]: scoring.snapshot(con, c["symbol"]) for c in changed if c["symbol"] in follow}
     sent = 0
     for c in changed:
@@ -54,7 +55,7 @@ def check_indications() -> int:
         better = LEVELS.index(c["now"]) < LEVELS.index(c["was"])
         why = (m["for"] if better else m["against"])[:2]
         change = f" ({m['change_pct']:+.2f}%)" if m.get("change_pct") is not None else ""
-        text = f"It was {c['was']} before.\nPrice {money(m['price'])}{change}\nScore {m['overall']:.0f} out of 100"
+        text = ("You own this share. " if c["symbol"] in owned else "") + f"It was {c['was']} before.\nPrice {money(m['price'])}{change}\nScore {m['overall']:.0f} out of 100"
         if why:
             text += "\n\nWhy: " + ". ".join(why) + "."
         sent += fire(c["symbol"], "indication", f"{MARK[c['now']]} {m['name']} is now {c['now']}", text, c["now"].lower(),

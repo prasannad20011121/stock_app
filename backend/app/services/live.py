@@ -57,7 +57,7 @@ def get(symbols: list[str]) -> dict:
 
 
 def _due(using: str) -> list[str]:
-    """Stocks whose turn it is: first the ones on screen, then those with alerts, then the watchlist."""
+    """Stocks whose turn it is: first the ones on screen, then those with alerts, then the portfolio, then the watchlist."""
     clock = time.monotonic()
     with _lock:
         for s in [s for s, at in _wanted.items() if clock - at > KEEP]:
@@ -65,6 +65,7 @@ def _due(using: str) -> list[str]:
         order = list(_wanted)
     with db.session() as con:
         order += [r[0] for r in con.execute("SELECT DISTINCT symbol FROM alerts WHERE enabled=1 AND symbol IS NOT NULL")]
+        order += [r[0] for r in con.execute("SELECT symbol FROM holdings ORDER BY quantity*price DESC")]
         order += [r[0] for r in con.execute("SELECT symbol FROM watchlist ORDER BY added_at")]
         known = {r[0] for r in con.execute("SELECT symbol FROM stocks WHERE active=1")}
     order = [s for s in dict.fromkeys(order) if s in known]

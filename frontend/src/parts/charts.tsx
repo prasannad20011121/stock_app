@@ -106,10 +106,11 @@ function ticks(lo: number, hi: number) {
 export interface Line { name: string; end: string; color: string; values: number[] }
 
 /** Lines over time on one scale. The first line is the main one, and is drawn on top. */
-export function Lines({ dates, lines, height, format, base }: { dates: string[]; lines: Line[]; height: number; format: (v: number) => string; base: 'zero' | 'top' }) {
+export function Lines({ dates, lines, height, format, base }: { dates: string[]; lines: Line[]; height: number; format: (v: number) => string; base: 'zero' | 'top' | 'fit' }) {
   const [ref, w] = useWidth()
-  const narrow = w < 560, left = 58, right = w - (narrow ? 12 : 178), low = 26, hover = useHover(dates.length, left, right), last = dates.length - 1
-  const all = lines.flatMap((l) => l.values), lo = base === 'zero' ? 0 : Math.min(...all) * 1.06, hi = base === 'zero' ? Math.max(...all) * 1.04 : 0
+  const all = lines.flatMap((l) => l.values), most = Math.max(...all), least = Math.min(...all), room = Math.max((most - least) * 0.12, Math.abs(most) * 0.01, 1)
+  const lo = base === 'zero' ? 0 : base === 'fit' ? least - room : least * 1.06, hi = base === 'zero' ? most * 1.04 : base === 'fit' ? most + room : 0, marks = ticks(lo, hi)
+  const narrow = w < 560, left = Math.max(58, 16 + 8.2 * Math.max(...marks.map((t) => format(t).length), 0)), right = w - (narrow ? 12 : 178), low = 26, hover = useHover(dates.length, left, right), last = dates.length - 1
   const x = (i: number) => left + (i / last) * (right - left), y = (v: number) => 10 + ((hi - v) / (hi - lo || 1)) * (height - low - 10)
   const trace = (l: Line) => path(l.values.map((v, i) => [x(i), y(v)])), back = [...lines].reverse(), main = lines[0]
   const labels = lines.map((l) => ({ l, y: y(l.values[last]) })).sort((a, b) => a.y - b.y)
@@ -120,10 +121,11 @@ export function Lines({ dates, lines, height, format, base }: { dates: string[];
   return (
     <div className="chart" ref={ref} style={{ height }}>
       {w > 0 && <svg width={w} height={height} {...hover.events} role="img" aria-label={lines.map((l) => `${l.name} ends at ${format(l.values[last])}`).join(', ')}>
-        {ticks(lo, hi).map((t) => <g key={t}><line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke="var(--grid)" /><text x={left - 9} y={y(t) + 5} textAnchor="end">{format(t)}</text></g>)}
-        <path d={`${trace(main)}L${x(last)} ${y(0)}L${x(0)} ${y(0)}Z`} fill={main.color} opacity=".1" />
+        {marks.map((t) => <g key={t}><line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke="var(--grid)" /><text x={left - 9} y={y(t) + 5} textAnchor="end">{format(t)}</text></g>)}
+        {base !== 'fit' && <path d={`${trace(main)}L${x(last)} ${y(0)}L${x(0)} ${y(0)}Z`} fill={main.color} opacity=".1" />}
         {back.map((l) => <path key={l.name} d={trace(l)} fill="none" stroke={l.color} strokeWidth={l === main ? 2.6 : 2} strokeLinejoin="round" />)}
         {years.filter((_, i) => i % every === 0).map((i) => <text key={i} x={x(i)} y={height - 5}>{dates[i].slice(0, 4)}</text>)}
+        {!years.length && <><text x={left} y={height - 5}>{day(dates[0], false)}</text><text x={right} y={height - 5} textAnchor="end">{day(dates[last], false)}</text></>}
         {hover.at !== null && <line x1={x(at)} x2={x(at)} y1="8" y2={height - low} stroke="var(--ink2)" />}
         {back.map((l) => <circle key={l.name} cx={x(at)} cy={y(l.values[at])} r="5" fill={l.color} stroke="var(--card)" strokeWidth="2" />)}
         {!narrow && labels.map((n) => <text key={n.l.name} className="v" x={right + 13} y={n.y - over + 5}>{n.l.end}</text>)}
