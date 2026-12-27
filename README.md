@@ -62,6 +62,10 @@ While the market is open, the app shows near-live prices for the stock you are v
 
 NSE offers this for information and learning, not for trading, advice or commercial products. The app asks for each stock at most once a minute and does not save the answers. To turn it off, add `NSE_LIVE=off` to your `.env` file.
 
+**Line or trading chart:** the switch beside "Price chart" shows one line through the closing prices, or candles with the open, high, low and close. The line is green if the price rose over the time shown and red if it fell. Your choice is remembered.
+
+**Compare two days:** on the line chart, press one day and slide to another, or fill in the two boxes under the chart. You see the gain or loss between the two closing prices in rupees and percent, without dividends. A weekend or holiday counts as the last trading day before it. On 1D and 1W you compare two times.
+
 **Charts within the day:** on a stock's page, **1D** shows bars of 5 minutes with a dashed line at the close of the day before, and **1W** shows bars of 15 minutes for the last five trading days. They come from Yahoo Finance when you open them, refresh every minute while the market is open, and are not saved. The text under the chart says up to what time they go.
 
 ## Optional: real live prices and phone alerts

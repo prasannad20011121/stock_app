@@ -9,7 +9,7 @@ const ICONS = {
   search: 'M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM16 16l5 5', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', moon: 'M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2', plus: 'M12 5v14M5 12h14', up: 'M3 17l6-6 4 4 8-9M15 6h6v6',
   shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', truck: 'M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a1.5 1.5 0 1 0 0-3M17 19a1.5 1.5 0 1 0 0-3', peak: 'M3 20l6-12 4 7 2-3 6 8z',
-  dip: 'M3 6l6 7 4-4 8 9M21 12v6h-6', phone: 'M7 2h10v20H7zM11 19h2', news: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5', zap: 'M13 2L4 14h7l-1 8 9-12h-7z', close: 'M6 6l12 12M18 6L6 18', bag: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18', cal: 'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7',
+  dip: 'M3 6l6 7 4-4 8 9M21 12v6h-6', phone: 'M7 2h10v20H7zM11 19h2', news: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5', zap: 'M13 2L4 14h7l-1 8 9-12h-7z', close: 'M6 6l12 12M18 6L6 18', bag: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18', cal: 'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', line: 'M3 17l6-7 4 4 8-9', candles: 'M7 3v4M7 15v5M17 4v5M17 17v3M4.5 7h5v8h-5zM14.5 9h5v8h-5z',
 }
 export type IconName = keyof typeof ICONS
 export const Icon = ({ name, size = 20 }: { name: IconName; size?: number }) => (
