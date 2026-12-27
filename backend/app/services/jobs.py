@@ -6,11 +6,12 @@ from datetime import date, datetime, timedelta
 
 from .. import config, db
 from ..providers import yahoo
-from . import alerts, backup, ingest, portfolio, publish, scoring
+from . import alerts, backup, ingest, portfolio, publish, scoring, track
 
 log = logging.getLogger("jobs")
 _busy = threading.Lock()
 _looked = {"at": float("-inf")}  # when the daily file was last asked for
+_studied = {"at": float("-inf")}  # when the test on past weeks was last tried
 _reports = {"at": float("-inf")}  # when NSE's daily reports were last asked for
 SAVE_EVERY = 5 * 60  # seconds between looks for changes to back up
 RETRY = 15 * 60  # seconds between tries while waiting for today's file
@@ -45,6 +46,7 @@ def update() -> bool:
         ingest.check_splits()
         _score(new_days)
         _smaller_companies()
+        _past_indications()
         ingest.step("")
     except Exception as e:
         log.exception("update failed")
@@ -81,6 +83,20 @@ def _smaller_companies() -> None:
             scoring.recompute(fill=not left)
         if _prices_first() or not done:
             return
+
+
+def _past_indications() -> None:
+    """Test the rules on past weeks, about once a month. It takes a few minutes, and a problem here is not worth
+    stopping the update for."""
+    with db.session() as con:
+        if ingest.rest_due(con) or not track.due(con):
+            return
+    _studied["at"] = time.monotonic()
+    ingest.step(track.STEP)
+    try:
+        track.study(lambda done, total: ingest.progress.update(done=done, total=total))
+    except Exception:
+        log.exception("the test on past weeks failed")
 
 
 def _prices_first() -> bool:
@@ -131,10 +147,17 @@ def behind() -> bool:
             return True
         if ingest.reports_due(con) and time.monotonic() - _reports["at"] >= 3600:
             return True
+        if track.due(con) and time.monotonic() - _studied["at"] >= 6 * 3600:
+            return True
         return len(ingest.due(con, "financials", 7, core=True)) > 25 or bool(ingest.rest_due(con))
 
 
 def loop(stop: threading.Event) -> None:
+    try:
+        with db.session() as con:
+            track.keep(con)
+    except Exception:
+        log.exception("the record could not be saved")
     tried = uploaded = -RETRY
     reminded = saved = float("-inf")
     while not stop.is_set():

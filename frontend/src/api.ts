@@ -45,6 +45,17 @@ export interface BackupData {
   folder: string; now: BackupCounts; something: boolean; error: string | null; restored: { at: string; from: string } | null
   files: { name: string; made_at: string; counts: BackupCounts; before_restore: boolean }[]
 }
+export type Horizon = 'week' | 'month' | 'quarter'
+/** All in percent. chance: how often luck alone does as well, of 100. sure: 0 could be luck, 1 some sign, 2 clear. */
+export interface LevelResult { mean: number; versus: number; middle: number; beat: number; ahead: number; count: number; chance: number; sure: number }
+export interface Measured { weeks: number; all: number; market: number; levels: Partial<Record<Level, LevelResult>>; halves: { name: string; weeks: number; levels: Partial<Record<Level, number>> }[]; sides: Partial<Record<'good' | 'warning', { versus: number; chance: number; sure: number }>> }
+type Results3 = Partial<Record<Horizon, Measured>> | null
+export interface TrackData {
+  study: { from: string; to: string; made: string; weeks: number; calls: number; all: Results3; nifty500: Results3 } | null
+  verdict: { title: string; points: { tone: 'good' | 'bad'; text: string }[] } | null; due: boolean; running: boolean
+  own: { since: string | null; days: number; needed: number; weeks: number; result: Results3 }
+}
+export interface CallChange { symbol: string; name: string; date: string; was: Indication; indication: Indication; live: boolean; then: N; now: N; change: N; market: N }
 export interface FileResult { found: { symbol: string; name: string; quantity: number; price: number }[]; missing: { name: string; why: string }[] }
 export interface Peer { symbol: string; name: string; price: N; change_pct: N; market_cap: N; ret12m: N; pe: N; pb: N; roe: N; sales_yoy: N; overall: N; indication: Indication; thin: boolean; self: boolean }
 export interface Peers { group: string | null; industry: string; total: number; rows: Peer[]; middle: Record<'ret12m' | 'pe' | 'pb' | 'roe' | 'sales_yoy', N> }
@@ -80,7 +91,7 @@ export interface SentAlert { id: number; sent_at: string; symbol: string; name: 
 export interface Source { ok_at: string | null; error: string | null; on?: boolean; available?: boolean; from?: 'upstox' | 'nse' | null; key?: boolean }
 export interface Named { symbol: string; name: string }
 /** The server these screens need. An app that was updated while running still has the older one. */
-export const API = 4
+export const API = 5
 export interface Status {
   api?: number
   prices_date: string | null; market_open: boolean; unread_alerts: number

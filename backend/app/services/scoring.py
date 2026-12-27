@@ -20,24 +20,31 @@ COLUMNS = ("open", "high", "low", "close", "volume", "delivery_pct")
 _kept: dict = {"key": None, "tables": None}
 
 
-def price_tables(con, since: str | None = None, core: bool = False) -> dict[str, pd.DataFrame]:
-    """Wide tables of prices for active stocks (one row per day), plus the Nifty 500 as 'market'."""
+def price_tables(con, since: str | None = None, core: bool = False, columns=COLUMNS) -> dict[str, pd.DataFrame]:
+    """Wide tables of prices for active stocks (one row per day), plus the Nifty 500 as 'market'.
+    Rows are packed into arrays as they are read: as separate Python numbers, two years would need a gigabyte."""
     # CROSS JOIN makes SQLite go stock by stock through the main index, which is far quicker than going by date
     cursor = con.cursor()
-    cursor.row_factory = None  # plain tuples: there can be over a million rows
-    data = cursor.execute(f"SELECT p.date, p.symbol, {', '.join('p.' + c for c in COLUMNS)} FROM stocks s CROSS JOIN prices p "
-                          f"ON p.symbol=s.symbol AND p.date>=? WHERE s.active=1{' AND s.in_nifty500=1' if core else ''}", (since or "",)).fetchall()
-    if not data:
+    cursor.row_factory = None  # plain tuples: there can be millions of rows
+    cursor.execute(f"SELECT p.date, p.symbol, {', '.join('p.' + c for c in columns)} FROM stocks s CROSS JOIN prices p "
+                   f"ON p.symbol=s.symbol AND p.date>=? WHERE s.active=1{' AND s.in_nifty500=1' if core else ''}", (since or "",))
+    days, names, places, numbers = {}, {}, [], []
+    while part := cursor.fetchmany(50_000):
+        dates, symbols, *values = zip(*part)
+        places.append(np.array([[days.setdefault(d, len(days)) for d in dates], [names.setdefault(s, len(names)) for s in symbols]], dtype=np.int32))
+        numbers.append(np.array(values, dtype=float))
+    if not places:
         empty = pd.DataFrame(dtype=float)
-        return {**{k: empty for k in COLUMNS}, "market": pd.Series(dtype=float)}
-    dates, symbols, *values = zip(*data)
-    row, days = pd.factorize(np.array(dates, dtype=object), sort=True)
-    col, names = pd.factorize(np.array(symbols, dtype=object), sort=True)
+        return {**{k: empty for k in columns}, "market": pd.Series(dtype=float)}
+    row, col = np.concatenate(places, axis=1)
+    day_list, name_list = sorted(days), sorted(names)  # the numbers given above follow the order of reading
+    row, col = (np.array([order[k] for k in seen], dtype=np.int32)[at] for order, seen, at in (
+        ({d: i for i, d in enumerate(day_list)}, days, row), ({s: i for i, s in enumerate(name_list)}, names, col)))
     out = {}
-    for name, column in zip(COLUMNS, values):
-        table = np.full((len(days), len(names)), np.nan)
-        table[row, col] = np.array(column, dtype=float)
-        out[name] = pd.DataFrame(table, index=days, columns=names)
+    for n, name in enumerate(columns):
+        table = np.full((len(day_list), len(name_list)), np.nan)
+        table[row, col] = np.concatenate([x[n] for x in numbers])
+        out[name] = pd.DataFrame(table, index=day_list, columns=name_list)
     index = pd.read_sql_query("SELECT date, close FROM prices WHERE symbol=? ORDER BY date", con, params=[config.NIFTY500])
     out["market"] = index.set_index("date")["close"].astype(float)
     return out
@@ -120,6 +127,9 @@ def recompute(fill: bool = False) -> str | None:
         con.execute("DELETE FROM snapshots")
         con.executemany("INSERT INTO snapshots VALUES(?,?,?)", snapshots)
         db.set_setting(con, "scored_at", time.time_ns())
+    from . import track  # here, because it uses this module
+    with db.session() as con:
+        track.keep(con)
     log.info("scored %d days, %d stocks, up to %s", len(todo), len(snapshots), days[-1])
     return days[-1]
 

@@ -3,7 +3,7 @@ from datetime import date, datetime
 from app import config
 from app.analysis.repair import apply_breaks, find_breaks
 from app.providers import nse, yahoo
-from app.services import ingest, jobs, scoring
+from app.services import ingest, jobs, scoring, track
 
 from .conftest import add_prices, add_stock
 
@@ -117,6 +117,7 @@ def test_app_does_not_keep_asking_on_a_holiday(store, monkeypatch):
         store.set_setting(con, "universe_all", config.ALL_STOCKS)
         store.set_setting(con, "formula", scoring.FORMULA)
         store.set_setting(con, "reports_read", "2026-12-24")
+        store.set_setting(con, track.STUDY, {"version": track.VERSION, "formula": scoring.FORMULA, "weights": config.DEFAULT_WEIGHTS, "made": "2026-12-20T10:00:00+05:30"})
         con.execute("UPDATE stocks SET business='Banks'")
     assert jobs.behind()
     assert ingest.catch_up_daily() == 0

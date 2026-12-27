@@ -1,5 +1,5 @@
 import { type FormEvent, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { call, type News, type Peers, type Results, type Stock, useChange, useGet, useLive } from '../api'
 import { ago, clock, company, crore, day, DASH, industry, month, num, rupees, share } from '../format'
 import { Columns } from '../parts/charts'
@@ -41,7 +41,7 @@ export function StockPage() {
         <div className="lab">Indication</div>
         <div className="verdict" style={{ color: COLOR[s.indication], fontSize: s.indication === 'Not enough data' ? 30 : undefined }}>{s.indication}<small aria-hidden>{mark(s.indication)}</small></div>
         {s.overall !== null && <><div className="zone">{['avoid', 'weak', 'neutral', 'positive', 'strong'].map((k) => <div key={k} style={{ background: `var(--${k})` }} />)}<u style={{ left: `${s.overall}%` }} /></div><div className="zone names"><span>Avoid</span><span>Weak</span><span>Neutral</span><span>Positive</span><span>Strong</span></div></>}
-        <p className="lab" style={{ marginTop: 10 }}>{capped(s)}{s.since && `${s.indication} since ${s.since_is_start ? 'at least ' : ''}${day(s.since)}.`}</p>
+        <p className="lab" style={{ marginTop: 10 }}>{capped(s)}{s.since && `${s.indication} since ${s.since_is_start ? 'at least ' : ''}${day(s.since)}.`} <Link to="/record" style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>How well do these work?</Link></p>
         <div className="row" style={{ marginTop: 14, gap: 10 }}><button className={`btn ${s.watching ? 'line' : ''}`} disabled={watch.isPending} onClick={() => watch.mutate(!s.watching)}><Icon name="star" size={17} />{s.watching ? 'Watching' : 'Watch'}</button><button className="btn line" onClick={() => dialog.current?.showModal()}><Icon name="bell" size={17} />Set alert</button></div>
       </div>
     </section>

@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS scores(
   symbol TEXT, date TEXT, quality REAL, valuation REAL, momentum REAL, overall REAL,
   indication TEXT NOT NULL, above_200 INTEGER, PRIMARY KEY(symbol, date)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS scores_date ON scores(date);
+CREATE TABLE IF NOT EXISTS calls(symbol TEXT, date TEXT, indication TEXT NOT NULL, was TEXT, overall REAL, PRIMARY KEY(symbol, date)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS calls_by_date ON calls(date);
+CREATE TABLE IF NOT EXISTS call_days(date TEXT PRIMARY KEY, live INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS snapshots(symbol TEXT PRIMARY KEY, date TEXT NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS news(symbol TEXT PRIMARY KEY, fetched_at TEXT NOT NULL, items TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events(symbol TEXT, date TEXT, kind TEXT, title TEXT, detail TEXT NOT NULL DEFAULT '', amount REAL, period TEXT, source TEXT NOT NULL, PRIMARY KEY(symbol, date, kind, title)) WITHOUT ROWID;

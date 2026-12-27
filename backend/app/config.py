@@ -14,7 +14,7 @@ DB_PATH = DATA_DIR / "stocks.db"
 BACKUP_DIR = Path(os.getenv("BACKUP_DIR") or Path.home() / "Stock Analyser backups")
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 
-API = 4  # raised when the screens need a newer server, so they can ask for a restart (see API in frontend/src/api.ts)
+API = 5  # raised when the screens need a newer server, so they can ask for a restart (see API in frontend/src/api.ts)
 HOST = "127.0.0.1"  # this computer only: the app has no login
 PORT = int(os.getenv("PORT") or 8000)
 

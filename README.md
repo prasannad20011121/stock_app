@@ -125,6 +125,15 @@ Good to know:
 - The score must pass a line by 2 points before the indication changes.
 - You can change the shares on the Data status page.
 
+## Do the indications work?
+
+The **Track record** page answers this honestly, in two separate ways:
+
+- **Test on the past:** the same rules for every week since June 2024, for every NSE share that trades enough. Only company results that were public in that week are used (yearly results 60 days after the year ends, quarterly results after 45 days). The change starts at the close of the next trading day and is compared with the average share. The app also compares each result with 4,000 made-up records without any skill, and says how often luck alone does as well. It runs by itself after all stocks are loaded and then about once a month, and takes about 5 minutes.
+- **The app's own record:** every indication as you saw it, saved once and never changed. This is the best proof, but the first averages need 8 finished weeks.
+
+At the end of 2026, the test said: Weak and Avoid shares probably did worse than the average share, Strong and Positive shares were not proven to do better, and among the Nifty 500 there was no clear difference. So use an indication as a reason to look closer, not as proof.
+
 ## Good to know
 
 - **Backtest:** it tests only the Momentum score, on today's Nifty 500 list. Many of these stocks are in the list *because* they rose, so results look much better than real life. Compare with the "Same stocks, all held" line, not only with the Nifty.
