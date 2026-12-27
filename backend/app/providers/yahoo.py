@@ -83,6 +83,32 @@ def history(symbol: str, span: str = f"{config.HISTORY_YEARS}y"):
     return parse_chart(_get(CHART.format(ticker(symbol)), {"range": span, "interval": "1d", "events": "split"}))
 
 
+def parse_within_day(payload: dict) -> list[dict]:
+    """[{time (seconds since 1970), day, open, high, low, close, volume}], oldest first."""
+    result = (payload["chart"].get("result") or [None])[0] or {}
+    quote, out = (result.get("indicators", {}).get("quote") or [{}])[0], {}
+    for i, ts in enumerate(result.get("timestamp") or []):
+        o, h, l, c, v = ((quote.get(k) or [])[i] if i < len(quote.get(k) or []) else None for k in ("open", "high", "low", "close", "volume"))
+        if not c or c <= 0:
+            continue  # nobody traded in these minutes
+        o = o or c
+        out[ts] = {"time": ts, "day": datetime.fromtimestamp(ts, config.IST).date().isoformat(), "open": o, "high": max(h or c, o, c), "low": min(l or c, o, c), "close": c, "volume": v or 0}
+    return [out[ts] for ts in sorted(out)]
+
+
+def within_day(symbol: str, span: str, bar: str) -> list[dict]:
+    """Someone is waiting for this chart, so it is asked once, without the long pauses used for loading in the background."""
+    try:
+        r = _client.get(CHART.format(ticker(symbol)), params={"range": span, "interval": bar}, timeout=12)
+    except httpx.TransportError as e:
+        raise RateLimited("Yahoo did not answer. Check your internet connection, or try again in a minute.") from e
+    if r.status_code in (404, 422):
+        raise NotFound(symbol)
+    if r.status_code != 200:
+        raise RateLimited("Yahoo is busy. Try again in a minute.")
+    return parse_within_day(r.json())
+
+
 def parse_fundamentals(payload: dict) -> list[tuple]:
     """Returns [(period 'A' or 'Q', date, metric, value, currency)]."""
     out = []

@@ -7,7 +7,8 @@ from fastapi import APIRouter, HTTPException, Query
 from .. import config, db
 from ..analysis.indication import LEVELS, NO_DATA
 from ..providers import news as news_feed
-from ..services import events, live, peers, portfolio, scoring
+from ..providers import yahoo
+from ..services import events, intraday, live, peers, portfolio, scoring
 from .common import brief, known, previous_indication
 
 router = APIRouter()
@@ -120,6 +121,16 @@ def prices(symbol: str, span: Literal["1M", "6M", "1Y", "5Y", "10Y"] = "6M"):
         if r["date"] >= start:
             out.append(r)
     return out
+
+
+@router.get("/stocks/{symbol}/intraday")
+def within_day(symbol: str, span: Literal["1D", "1W"] = "1D"):
+    with db.session() as con:
+        symbol = known(con, symbol)
+    try:
+        return intraday.get(symbol, span)
+    except yahoo.RateLimited as e:
+        raise HTTPException(503, str(e)) from None
 
 
 @router.get("/stocks/{symbol}/news")

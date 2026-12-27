@@ -1,7 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { type Bar, call, type News, type Peers, type Results, type Stock, useChange, useGet, useLive } from '../api'
-import { ago, clock, company, crore, day, DASH, industry, month, num, rupees, share } from '../format'
+import { type Bar, call, type News, type Peers, type Results, type Stock, useChange, useGet, useLive, type WithinDay } from '../api'
+import { ago, clock, company, crore, day, DASH, industry, moment, month, num, rupees, share } from '../format'
 import { Columns } from '../parts/charts'
 import { EventRows } from '../parts/events'
 import { useTab } from '../parts/Layout'
@@ -9,14 +9,13 @@ import { Owned } from './Portfolio'
 import { PriceChart } from '../parts/PriceChart'
 import { Card, Change, Icon, Loading, mark, Pill, Problem, ScoreRing, SmallRing, useOpen } from '../parts/ui'
 
-const SPANS = ['1M', '6M', '1Y', '5Y', '10Y'] as const
+const SPANS = ['1D', '1W', '1M', '6M', '1Y', '5Y', '10Y'] as const
 const COLOR: Record<string, string> = { Strong: 'var(--up)', Positive: 'var(--up)', Neutral: 'var(--ink)', Weak: 'color-mix(in srgb, var(--weak) 80%, var(--ink))', Avoid: 'var(--dn)' }
 
 export function StockPage() {
   const symbol = useParams().symbol!, base = '/stocks/' + encodeURIComponent(symbol)
   const [tab, tabs] = useTab({ overview: 'Overview', financials: 'Financials', news: 'News' })
-  const [span, setSpan] = useState<(typeof SPANS)[number]>('6M')
-  const { data: s, error, refetch } = useGet<Stock>(base), { data: bars } = useGet<Bar[]>(`${base}/prices?span=${span}`), news = useGet<{ items: News[]; old: boolean }>(base + '/news')
+  const { data: s, error, refetch } = useGet<Stock>(base), news = useGet<{ items: News[]; old: boolean }>(base + '/news')
   const live = useLive([symbol]), watch = useChange((on: boolean) => call(`/watchlist/${encodeURIComponent(symbol)}`, on ? 'PUT' : 'DELETE'))
   const dialog = useRef<HTMLDialogElement>(null)
   if (error) return <>{tabs}<Problem error={error} retry={refetch} /></>
@@ -51,10 +50,7 @@ export function StockPage() {
 
     {tab === 'overview' && <>
       <div className="grid side-right">
-        <Card title="Price chart" right={<span className="row wrap" style={{ gap: 6 }}>{SPANS.map((k) => <button key={k} className={`chip ${k === span ? 'on' : ''}`} aria-pressed={k === span} onClick={() => setSpan(k)}>{k}</button>)}</span>}>
-          {bars?.length ? <PriceChart bars={bars} /> : bars ? <p className="lab">No price history is available for this stock.</p> : <div style={{ height: 430 }} />}
-          <div className="key" style={{ marginTop: 10 }}><span><i style={{ background: 'var(--upf)' }} />Closed up</span><span><i style={{ background: 'var(--dnf)' }} />Closed down</span><span><i className="ln" style={{ background: 'var(--m)' }} />50-day average</span><span><i className="ln" style={{ background: 'var(--q)' }} />200-day average</span></div>
-        </Card>
+        <History base={base} open={!!live?.market_open} />
         <div className="grid" style={{ gridTemplateRows: 'auto 1fr' }}><Card title="Reasons for"><Why list={s.for} good none="Nothing stands out in its favour right now." /></Card><Card title="Reasons against"><Why list={s.against} none="Nothing stands out against it right now." /></Card></div>
       </div>
       <div className="grid c3 facts"><Card title="Quarterly results" note="₹ crore"><Bars rows={s.quarters} /></Card><Card title="Key numbers" note={s.results_date ? `Results to ${month(s.results_date)}` : undefined}><KeyNumbers s={s} /></Card><Card title="Latest news">{headlines(4)}</Card></div>
@@ -70,6 +66,27 @@ export function StockPage() {
     </>}
     {tab === 'news' && <Card title={`News about ${company(s.name)}`}>{headlines(12)}</Card>}
   </>
+}
+
+/** The price chart. 1D and 1W show prices within the day, and longer spans one bar for each day. */
+function History({ base, open }: { base: string; open: boolean }) {
+  const [span, setSpan] = useState<(typeof SPANS)[number]>('6M'), inside = span === '1D' || span === '1W'
+  const days = useGet<Bar[]>(inside ? null : `${base}/prices?span=${span}`), hours = useGet<WithinDay>(inside ? `${base}/intraday?span=${span}` : null, open ? 60000 : undefined)
+  const bars = inside ? hours.data?.bars : days.data, last = inside ? hours.data?.bars.at(-1) : undefined, minutes = hours.data?.minutes, before = inside && span === '1D' ? hours.data?.before : null
+  const error = inside ? hours.error : days.error, waiting = inside ? hours.isPlaceholderData : days.isPlaceholderData
+  const key = (color: string, text: string, line?: boolean) => <span><i className={line ? 'ln' : ''} style={{ background: color }} />{text}</span>
+  return (
+    <Card title="Price chart" right={<span className="row wrap" style={{ gap: 6 }}>{SPANS.map((k) => <button key={k} className={`chip ${k === span ? 'on' : ''}`} aria-pressed={k === span} onClick={() => setSpan(k)}>{k}</button>)}</span>}>
+      {error && !bars ? <div className="empty" style={{ minHeight: 430, alignContent: 'center' }}><span>{error.message}</span><button className="btn line" onClick={() => (inside ? hours : days).refetch()}>Try again</button></div>
+        : !bars ? <div style={{ height: 430 }} aria-label="Loading" />
+        : bars.length ? <div style={{ opacity: waiting ? 0.45 : 1 }}><PriceChart bars={bars} before={before} /></div>
+        : <div className="empty" style={{ minHeight: 430, alignContent: 'center' }}><span>{span === '1D' ? 'There are no prices within the day for this share. Choose 1W or longer.' : 'No price history is available for this stock.'}</span></div>}
+      <div className="key" style={{ marginTop: 10 }}>{key('var(--upf)', inside && minutes ? 'Went up' : 'Closed up')}{key('var(--dnf)', inside && minutes ? 'Went down' : 'Closed down')}
+        {!inside && <>{key('var(--m)', '50-day average', true)}{key('var(--q)', '200-day average', true)}</>}
+        {before && <span><i className="dash" />Close of the day before, {rupees(before)}</span>}
+        {last && <span>{last.time ? `Each bar is ${minutes} minutes, up to ${moment(new Date(last.time * 1000).toISOString())}` : 'Each bar is one day, because there are no prices within the day for this share'}</span>}</div>
+    </Card>
+  )
 }
 
 /** The company beside others in the same line of business, closest in size. */

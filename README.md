@@ -62,6 +62,8 @@ While the market is open, the app shows near-live prices for the stock you are v
 
 NSE offers this for information and learning, not for trading, advice or commercial products. The app asks for each stock at most once a minute and does not save the answers. To turn it off, add `NSE_LIVE=off` to your `.env` file.
 
+**Charts within the day:** on a stock's page, **1D** shows bars of 5 minutes with a dashed line at the close of the day before, and **1W** shows bars of 15 minutes for the last five trading days. They come from Yahoo Finance when you open them, refresh every minute while the market is open, and are not saved. The text under the chart says up to what time they go.
+
 ## Optional: real live prices and phone alerts
 
 Copy `.env.example` to a new file named `.env`, fill in what you want, and restart the app. **Never share your `.env` file.**

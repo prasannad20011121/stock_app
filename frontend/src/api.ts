@@ -49,6 +49,9 @@ export interface FileResult { found: { symbol: string; name: string; quantity: n
 export interface Peer { symbol: string; name: string; price: N; change_pct: N; market_cap: N; ret12m: N; pe: N; pb: N; roe: N; sales_yoy: N; overall: N; indication: Indication; thin: boolean; self: boolean }
 export interface Peers { group: string | null; industry: string; total: number; rows: Peer[]; middle: Record<'ret12m' | 'pe' | 'pb' | 'roe' | 'sales_yoy', N> }
 export interface Bar { date: string; open: number; high: number; low: number; close: number; volume: N; sma50: N; sma200: N }
+/** Prices within the day. A bar without a time is a whole day. */
+export interface DayBar { time?: number; day: string; open: number; high: number; low: number; close: number; volume: N }
+export interface WithinDay { bars: DayBar[]; minutes: N; before: N }
 export interface News { title: string; source: string; link: string; published: string | null }
 export interface Rule { field: string; op: string; value: number | string }
 export interface ScreenerSetup {
@@ -77,7 +80,7 @@ export interface SentAlert { id: number; sent_at: string; symbol: string; name: 
 export interface Source { ok_at: string | null; error: string | null; on?: boolean; available?: boolean; from?: 'upstox' | 'nse' | null; key?: boolean }
 export interface Named { symbol: string; name: string }
 /** The server these screens need. An app that was updated while running still has the older one. */
-export const API = 3
+export const API = 4
 export interface Status {
   api?: number
   prices_date: string | null; market_open: boolean; unread_alerts: number
