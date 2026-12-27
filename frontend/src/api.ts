@@ -20,8 +20,20 @@ export type Results = { date: string } & Record<string, number | string | undefi
 export interface Stock extends Omit<Brief, 'spark'> {
   date: string; pb: N; roce: N; debt_equity: N; roa: N; equity_assets: N; interest_cover: N; lender: boolean; loss: boolean
   peer_pe: N; peer_pb: N; peer_roe: N; peer_roce: N; peer_debt_equity: N; low52: N; high52: N; sma200: N; sales_yoy: N; profit_yoy: N
-  profit_basis: string; results_date: string | null; series: string; one_time: boolean; odd_year: boolean; results_old: boolean; converted: boolean; for: string[]; against: string[]
+  profit_basis: string; results_date: string | null; series: string; one_time: boolean; odd_year: boolean; results_old: boolean; converted: boolean; demerged: string | null; for: string[]; against: string[]
   since: string | null; since_is_start: boolean; quarters: Results[]; years: Results[]; events: { coming: CompanyEvent[]; past: CompanyEvent[] }; watching: boolean; owned: { quantity: number; price: number } | null
+}
+/** One line of a company's accounts. Money is in rupees; percent and change are parts of 1. */
+export interface AccountRow { name: string; values: N[]; unit: 'money' | 'percent' | 'change' | 'days' | 'times' | 'rupees'; look: '' | 'main' | 'small' }
+/** latest: one more column after the dates, for the last 12 months. */
+export interface AccountTable { dates: string[]; latest: boolean; rows: AccountRow[] }
+export interface OverYears { years: number; value: N }
+export interface AccountsData {
+  symbol: string; read_at: string
+  accounts: {
+    kind: 'normal' | 'lender' | 'simple'; yearly: AccountTable | null; quarterly: AccountTable | null; balance: AccountTable | null; cash: AccountTable | null; ratios: AccountTable | null
+    growth: Record<'sales' | 'profit' | 'price' | 'roe', OverYears[]>; per_share: N; per_share_of: string; dividend_yield: N
+  } | null
 }
 export interface CompanyEvent { symbol: string; name: string; date: string; kind: string; title: string; detail: string; owned: boolean; watched?: boolean; cash: N }
 export interface CalendarEvent extends CompanyEvent { watched: boolean; size: N; indication: Indication | null; overall: N }
@@ -91,7 +103,7 @@ export interface SentAlert { id: number; sent_at: string; symbol: string; name: 
 export interface Source { ok_at: string | null; error: string | null; on?: boolean; available?: boolean; from?: 'upstox' | 'nse' | null; key?: boolean }
 export interface Named { symbol: string; name: string }
 /** The server these screens need. An app that was updated while running still has the older one. */
-export const API = 5
+export const API = 6
 export interface Status {
   api?: number
   prices_date: string | null; market_open: boolean; unread_alerts: number

@@ -7,7 +7,7 @@ from .. import config, db
 from ..analysis.industries import UNKNOWN, translate
 from ..analysis.repair import apply_breaks, find_breaks
 from ..providers import nse, nse_events, yahoo
-from . import events
+from . import accounts, events
 
 log = logging.getLogger("ingest")
 GAP = 0.05  # an opening price this far from the previous close may be a split, so history is reloaded
@@ -114,9 +114,11 @@ def _history(symbol: str) -> bool:
 
 
 def _financials(symbol: str) -> bool:
-    points = yahoo.fundamentals(symbol)
+    everything = yahoo.results(symbol)
+    points = yahoo.in_rupees(everything, yahoo.exchange_rate)
     if points:
         with db.session() as con:
+            accounts.save(con, symbol, everything)
             con.execute("DELETE FROM financials WHERE symbol=?", (symbol,))
             con.executemany("INSERT OR REPLACE INTO financials VALUES(?,?,?,?,?)", [(symbol, *p) for p in points])
     return bool(points)

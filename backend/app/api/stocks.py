@@ -8,7 +8,7 @@ from .. import config, db
 from ..analysis.indication import LEVELS, NO_DATA
 from ..providers import news as news_feed
 from ..providers import yahoo
-from ..services import events, intraday, live, peers, portfolio, scoring
+from ..services import accounts, events, intraday, live, peers, portfolio, scoring
 from .common import brief, known, previous_indication
 
 router = APIRouter()
@@ -102,6 +102,16 @@ def similar(symbol: str):
         if not scoring.snapshot(con, symbol):
             raise HTTPException(409, "This stock is still loading. Try again in a few minutes.")
         return peers.find(con, symbol)
+
+
+@router.get("/stocks/{symbol}/accounts")
+def full_accounts(symbol: str):
+    with db.session() as con:
+        symbol = known(con, symbol)
+    try:
+        return accounts.get(symbol)
+    except yahoo.RateLimited as e:
+        raise HTTPException(503, str(e)) from None
 
 
 @router.get("/stocks/{symbol}/prices")

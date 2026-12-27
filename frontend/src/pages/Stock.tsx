@@ -2,6 +2,7 @@ import { type FormEvent, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { call, type News, type Peers, type Results, type Stock, useChange, useGet, useLive } from '../api'
 import { ago, clock, company, crore, day, DASH, industry, month, num, rupees, share } from '../format'
+import { Accounts } from '../parts/accounts'
 import { Columns } from '../parts/charts'
 import { EventRows } from '../parts/events'
 import { useTab } from '../parts/Layout'
@@ -60,8 +61,9 @@ export function StockPage() {
       <Similar symbol={symbol} />
     </>}
     {tab === 'financials' && <>
-      <div className="grid c2"><Card title="Yearly results" note="₹ crore"><Bars rows={s.years} /></Card><Card title="Quarterly results" note="₹ crore"><Bars rows={s.quarters} /></Card></div>
-      <Card title="Yearly figures" note="₹ crore"><Statement s={s} /></Card><Card title="Key numbers"><KeyNumbers s={s} /></Card>
+      <Accounts s={s} price={price} />
+      {s.years.length + s.quarters.length > 0 && <div className="grid c2"><Card title="Yearly results" note="₹ crore"><Bars rows={s.years} /></Card><Card title="Quarterly results" note="₹ crore"><Bars rows={s.quarters} /></Card></div>}
+      <Card className="elsewhere"><span>Who owns the company (promoters, FII, DII) and its annual reports are not in our free data. You can see them on Screener.in.</span><a className="btn line" href={`https://www.screener.in/company/${encodeURIComponent(symbol)}/consolidated/`} target="_blank" rel="noreferrer noopener">Open on Screener.in <span aria-hidden>↗</span></a></Card>
     </>}
     {tab === 'news' && <Card title={`News about ${company(s.name)}`}>{headlines(12)}</Card>}
   </>
@@ -129,11 +131,6 @@ function KeyNumbers({ s }: { s: Stock }) {
     <p className="lab" style={{ marginTop: 10 }}>Industry shows the middle company. P/E uses the {s.profit_basis}.{s.lender && ' Goodwill is left out of P/B and ROE.'}{s.results_old && ' These results are old.'}{s.converted && ' It reports in dollars, converted at today’s rate.'}</p>
   </>
 }
-
-const LINES: [string, string][] = [['OperatingRevenue', 'Sales'], ['EBIT', 'Profit before interest and tax'], ['InterestExpense', 'Interest'], ['NetIncome', 'Net profit'], ['OperatingCashFlow', 'Cash from business'], ['FreeCashFlow', 'Free cash flow'], ['TotalAssets', 'Total assets'], ['StockholdersEquity', 'Equity'], ['TangibleBookValue', 'Equity without goodwill'], ['TotalDebt', 'Debt']]
-const Statement = ({ s }: { s: Stock }) => s.years.length ? <div className="scroll"><table><thead><tr><th>Year ending</th>{s.years.map((y) => <th key={y.date}>{month(y.date)}</th>)}</tr></thead><tbody>
-  {LINES.filter(([k]) => s.years.some((y) => typeof y[k] === 'number')).map(([k, name]) => <tr key={k}><td>{name}</td>{s.years.map((y) => <td key={y.date} className="num">{num(cr(y, k), 0)}</td>)}</tr>)}
-</tbody></table></div> : <p className="lab">No yearly results are available for this company.</p>
 
 function NewsList({ news, error, count }: { news?: { items: News[]; old: boolean }; error: Error | null; count: number }) {
   if (error) return <p className="lab">{error.message}</p>

@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS repairs(symbol TEXT, date TEXT, factor REAL, reason T
 CREATE TABLE IF NOT EXISTS financials(
   symbol TEXT, period TEXT, as_of TEXT, metric TEXT, value REAL,
   PRIMARY KEY(symbol, period, metric, as_of)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS accounts(symbol TEXT PRIMARY KEY, read_at TEXT NOT NULL, currency TEXT NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS fetches(
   symbol TEXT, kind TEXT, ok_at TEXT, error TEXT, PRIMARY KEY(symbol, kind)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS scores(

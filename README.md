@@ -66,6 +66,8 @@ NSE offers this for information and learning, not for trading, advice or commerc
 
 **Compare two days:** on the line chart, press one day and slide to another, or fill in the two boxes under the chart. You see the gain or loss between the two closing prices in rupees and percent, without dividends. A weekend or holiday counts as the last trading day before it. On 1D and 1W you compare two times.
 
+**A company's accounts:** the **Financials** tab of a stock shows ten key facts, growth over the years, profit and loss (yearly or quarterly), balance sheet, cash flow and ratios, in ₹ crore. Banks, lenders and insurers get their own rows. The first time you open it for a company, the app reads the accounts from Yahoo Finance, which takes a second or two, and then keeps them. Yahoo has about 4 years and 5 quarters. The app keeps old periods when Yahoo drops them, so the history grows with time. Who owns the company (promoters, FII, DII) and annual reports are not in the free data; the **Open on Screener.in** button opens the company there.
+
 **Charts within the day:** on a stock's page, **1D** shows bars of 5 minutes with a dashed line at the close of the day before, and **1W** shows bars of 15 minutes for the last five trading days. They come from Yahoo Finance when you open them, refresh every minute while the market is open, and are not saved. The text under the chart says up to what time they go.
 
 ## Optional: real live prices and phone alerts
@@ -140,6 +142,7 @@ At the end of 2026, the test said: Weak and Avoid shares probably did worse than
 - **Smaller companies** have weaker data and bigger price swings, and are easier to manipulate. Check them more carefully. NSE's separate SME market is not included.
 - **Share counts** come from NSE's own daily report, because Yahoo's can be wrong after a split or bonus.
 - **Company results** come from Yahoo Finance. Some are late, and some ratios differ a little from other sites, which leave out one-off gains. The stock page says when results are old.
+- **Gaps in the accounts** are shown as "–" and never guessed. Yahoo misses some quarters, and often leaves depreciation out of quarterly results. Totals can differ a little from Screener.in, because the two sort some items differently.
 - **First 30 days of history** use today's company results, because older ones have no publish dates.
 - **Free sources can change.** If NSE or Yahoo blocks or changes something, the app keeps the saved data and shows the problem on the Data status page.
 - **Sharing:** keep it for personal use. Charging people, taking referral money or making it public may need SEBI registration and a data licence.

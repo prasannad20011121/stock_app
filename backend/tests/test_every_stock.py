@@ -220,7 +220,7 @@ def test_smaller_companies_load_once_and_a_bad_one_does_not_stop_the_rest(store,
             raise yahoo.NotFound(symbol)
         return [("2026-12-23", 10, 11, 9, 10.0, 1e6), ("2026-12-24", 10, 11, 9, 10.5, 1e6)], []
     monkeypatch.setattr(yahoo, "history", history)
-    monkeypatch.setattr(yahoo, "fundamentals", lambda s: [("A", "2026-03-31", "NetIncome", 5.0)])
+    monkeypatch.setattr(yahoo, "results", lambda s: [("A", "2026-03-31", "NetIncome", 5.0, "INR")])
     monkeypatch.setattr(yahoo, "industry", lambda s: ("Basic Materials", "Steel"))
     monkeypatch.setattr(jobs, "prices_behind", lambda: False)
     monkeypatch.setattr(config, "now_ist", lambda: datetime(2026, 12, 26, 12, 0, tzinfo=config.IST))
@@ -238,7 +238,7 @@ def test_the_evening_update_goes_first(store, monkeypatch):
     with store.session() as con:
         con.execute("UPDATE stocks SET in_nifty500=0")
     monkeypatch.setattr(yahoo, "history", lambda s, span="10y": ([("2026-12-24", 10, 11, 9, 10.5, 1e6)], []))
-    monkeypatch.setattr(yahoo, "fundamentals", lambda s: [("A", "2026-03-31", "NetIncome", 5.0)])
+    monkeypatch.setattr(yahoo, "results", lambda s: [("A", "2026-03-31", "NetIncome", 5.0, "INR")])
     monkeypatch.setattr(jobs, "_prices_first", lambda: True)
     jobs._smaller_companies()
     with store.session() as con:

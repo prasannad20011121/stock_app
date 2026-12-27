@@ -14,6 +14,14 @@ ANNUAL = ["OperatingRevenue", "NetIncome", "EBIT", "OperatingIncome", "InterestE
           "CurrentLiabilities", "CurrentAssets", "StockholdersEquity", "TangibleBookValue", "TotalDebt", "OperatingCashFlow",
           "FreeCashFlow", "OrdinarySharesNumber"]
 QUARTERLY = ["OperatingRevenue", "NetIncome", "OrdinarySharesNumber"]
+BASIC = {("A", m) for m in ANNUAL} | {("Q", m) for m in QUARTERLY}  # the figures the scores use
+# more figures, for the full accounts on a company's Financials tab
+PROFIT = ["OperatingRevenue", "OperatingIncome", "EBIT", "InterestExpense", "InterestIncome",
+          "NonInterestIncome", "ReconciledDepreciation", "PretaxIncome", "TaxProvision", "NetIncome", "NetIncomeIncludingNoncontrollingInterests", "OrdinarySharesNumber"]
+OTHER = ["CostOfRevenue", "NetPPE", "ConstructionInProgress", "GoodwillAndOtherIntangibleAssets", "Inventory", "AccountsReceivable", "AccountsPayable",
+         "CashAndCashEquivalents", "CashCashEquivalentsAndShortTermInvestments", "CashCashEquivalentsAndFederalFundsSold", "InvestmentsAndAdvances", "NetLoan",
+         "TotalDeposits", "CapitalStock", "InvestingCashFlow", "FinancingCashFlow", "ChangesInCash", "CashDividendsPaid"]
+TYPES = ["annual" + m for m in dict.fromkeys(ANNUAL + PROFIT + OTHER)] + ["quarterly" + m for m in PROFIT]
 
 
 class RateLimited(Exception):
@@ -54,6 +62,19 @@ def _get(url: str, params: dict) -> dict:
         r.raise_for_status()
         return r.json()
     raise RateLimited("Yahoo is asking us to slow down. The rest will load later.")
+
+
+def _ask_once(url: str, params: dict) -> dict:
+    """For when someone is waiting: asked once, without the long pauses used for loading in the background."""
+    try:
+        r = _client.get(url, params=params, timeout=12)
+    except httpx.TransportError as e:
+        raise RateLimited("Yahoo did not answer. Check your internet connection, or try again in a minute.") from e
+    if r.status_code in (404, 422):
+        raise NotFound(url.rsplit("/", 1)[-1])
+    if r.status_code != 200:
+        raise RateLimited("Yahoo is busy. Try again in a minute.")
+    return r.json()
 
 
 def parse_chart(payload: dict, needs_volume: bool = True) -> tuple[list[tuple], list[tuple]]:
@@ -97,16 +118,7 @@ def parse_within_day(payload: dict) -> list[dict]:
 
 
 def within_day(symbol: str, span: str, bar: str) -> list[dict]:
-    """Someone is waiting for this chart, so it is asked once, without the long pauses used for loading in the background."""
-    try:
-        r = _client.get(CHART.format(ticker(symbol)), params={"range": span, "interval": bar}, timeout=12)
-    except httpx.TransportError as e:
-        raise RateLimited("Yahoo did not answer. Check your internet connection, or try again in a minute.") from e
-    if r.status_code in (404, 422):
-        raise NotFound(symbol)
-    if r.status_code != 200:
-        raise RateLimited("Yahoo is busy. Try again in a minute.")
-    return parse_within_day(r.json())
+    return parse_within_day(_ask_once(CHART.format(ticker(symbol)), {"range": span, "interval": bar}))
 
 
 def parse_fundamentals(payload: dict) -> list[tuple]:
@@ -122,15 +134,22 @@ def parse_fundamentals(payload: dict) -> list[tuple]:
     return out
 
 
+def currency_of(points: list[tuple]) -> str | None:
+    """The currency a company reports in, going by the main figures. None when it cannot be told."""
+    kinds = {p[4] for p in points if p[4] and (p[0], p[2]) in BASIC}
+    return "INR" if "INR" in kinds or not kinds else kinds.pop() if len(kinds) == 1 else None
+
+
 def in_rupees(points: list[tuple], rate_for) -> list[tuple]:
     """A few companies, such as Infosys, report in dollars. Everything is converted at one rate, so growth and
     ratios stay right. If only some figures are in another currency, those are left out: mixing gives nonsense."""
-    kinds = {p[4] for p in points if p[4]}
-    if "INR" in kinds or not kinds:
-        return [p[:4] for p in points if p[4] in ("", "INR")]
-    if len(kinds) > 1:
+    currency = currency_of(points)
+    if currency is None:
         return []
-    rate = rate_for(kinds.pop())
+    points = [p for p in points if (p[0], p[2]) in BASIC and p[4] in ("", currency)]
+    if currency == "INR":
+        return [p[:4] for p in points]
+    rate = rate_for(currency)
     return [(*p[:3], p[3] * rate if p[4] else p[3]) for p in points] + [("A", max(p[1] for p in points), "ExchangeRate", rate)]
 
 
@@ -154,8 +173,14 @@ def industry(symbol: str) -> tuple[str | None, str | None]:
     return hit.get("sector"), hit.get("industry")
 
 
-def fundamentals(symbol: str) -> list[tuple]:
+def results(symbol: str, waiting: bool = False) -> list[tuple]:
+    """Everything Yahoo has from a company's accounts, in the currency it reports in. See parse_fundamentals."""
     name = ticker(symbol)
-    types = ["annual" + m for m in ANNUAL] + ["quarterly" + m for m in QUARTERLY]
-    return in_rupees(parse_fundamentals(_get(FUNDAMENTALS.format(name), {
-        "symbol": name, "type": ",".join(types), "period1": 1420070400, "period2": int(time.time()) + 86400})), exchange_rate)
+    return parse_fundamentals((_ask_once if waiting else _get)(FUNDAMENTALS.format(name), {
+        "symbol": name, "type": ",".join(TYPES), "period1": 1420070400, "period2": int(time.time()) + 86400}))
+
+
+def dividends(symbol: str) -> float:
+    """₹ a share paid out in the last 12 months, corrected for splits. Someone is waiting for it."""
+    result = _ask_once(CHART.format(ticker(symbol)), {"range": "1y", "interval": "1mo", "events": "div"})["chart"].get("result") or [{}]
+    return sum(d["amount"] for d in (result[0].get("events", {}).get("dividends") or {}).values())
