@@ -14,9 +14,9 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, db
-from .api import events, personal, portfolio, status, stocks
-from .services import jobs, live
+from . import config
+from .api import backup, events, personal, portfolio, status, stocks
+from .services import backup as keeper, jobs, live
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # its messages include full web addresses, which can hold keys
@@ -24,7 +24,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)  # its messages include ful
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db.init()
+    keeper.open_database()
     stop = threading.Event()
     for job in (jobs.loop, live.loop):
         threading.Thread(target=job, args=(stop,), name=job.__module__, daemon=True).start()
@@ -45,7 +45,7 @@ async def own_pages_only(request: Request, call_next):
     return await call_next(request)
 
 
-for part in (stocks, personal, portfolio, events, status):
+for part in (stocks, personal, portfolio, events, backup, status):
     app.include_router(part.router, prefix="/api")
 
 

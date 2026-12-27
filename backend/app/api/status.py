@@ -23,7 +23,7 @@ def status():
     names = lambda test: [{"symbol": m["symbol"], "name": m["name"]} for m in stocks if test(m)]
     return {
         "api": config.API, "prices_date": day, "update": ingest.progress, "market_open": config.market_is_open(), "unread_alerts": unread,
-        "sources": {"daily": source("daily"), "history": source("history"), "financials": source("financials"), "news": source("news"), "events": source("events"),
+        "sources": {"daily": source("daily"), "history": source("history"), "financials": source("financials"), "news": source("news"), "events": source("events"), "backup": source("backup"),
                     "live": {**source("live"), "on": live.enabled(), "from": live.source(), "key": bool(config.UPSTOX_TOKEN)}, "telegram": {**source("telegram"), "on": telegram.configured()},
                     "online": {**source("online"), "on": publish.enabled(), "available": publish.FOLDER.exists()}},
         "health": {"total": total, "smaller": sum(not m["in_nifty500"] for m in stocks), "thin": sum(m["thin"] and m["indication"] != NO_DATA for m in stocks), "rated": sum(m["indication"] != NO_DATA for m in stocks),

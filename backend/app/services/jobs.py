@@ -6,12 +6,13 @@ from datetime import date, datetime, timedelta
 
 from .. import config, db
 from ..providers import yahoo
-from . import alerts, ingest, portfolio, publish, scoring
+from . import alerts, backup, ingest, portfolio, publish, scoring
 
 log = logging.getLogger("jobs")
 _busy = threading.Lock()
 _looked = {"at": float("-inf")}  # when the daily file was last asked for
 _reports = {"at": float("-inf")}  # when NSE's daily reports were last asked for
+SAVE_EVERY = 5 * 60  # seconds between looks for changes to back up
 RETRY = 15 * 60  # seconds between tries while waiting for today's file
 
 
@@ -135,7 +136,7 @@ def behind() -> bool:
 
 def loop(stop: threading.Event) -> None:
     tried = uploaded = -RETRY
-    reminded = float("-inf")
+    reminded = saved = float("-inf")
     while not stop.is_set():
         if not _busy.locked() and time.monotonic() - tried >= RETRY and behind():
             tried = time.monotonic()
@@ -146,6 +147,12 @@ def loop(stop: threading.Event) -> None:
                 alerts.check_events()
             except Exception:
                 log.exception("reminders failed")
+        if time.monotonic() - saved >= SAVE_EVERY:
+            saved = time.monotonic()
+            try:
+                backup.auto()
+            except Exception:
+                log.exception("backup failed")
         if not _busy.locked() and time.monotonic() - uploaded >= RETRY and publish.needed():
             uploaded = time.monotonic()
             publish.publish()

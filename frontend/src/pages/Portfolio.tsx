@@ -1,6 +1,6 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { call, type FileResult, type Holding, type Level, type Named, type PortfolioData, useChange, useGet } from '../api'
+import { type BackupData, call, type FileResult, type Holding, type Level, type Named, type PortfolioData, useChange, useGet } from '../api'
 import { company, day, gain, industry, num, rupees, shares, signed, tone } from '../format'
 import { Lines } from '../parts/charts'
 import { EventRows } from '../parts/events'
@@ -26,7 +26,7 @@ export function Portfolio() {
     {tabs}
     <dialog ref={edit} onClose={() => setPicked(null)} aria-label="Add or change a share">{picked && <OwnForm key={picked.symbol} stock={picked} close={() => edit.current?.close()} />}</dialog>
     <dialog ref={file} aria-label="Import from broker" style={{ width: 'min(640px, 94vw)' }}><ImportForm rows={p.rows} close={() => file.current?.close()} /></dialog>
-    {tab === 'history' ? <History total={t} /> : !p.rows.length ? <Card title="My portfolio" right={adding}><div className="empty"><b>No shares added yet</b><span>Search for a share you own and enter how many you have and your average buy price, or import the holdings file from Groww or another broker.<br />Your portfolio stays on this computer. It is never uploaded, not even to your online page.</span></div></Card> : <>
+    {tab === 'history' ? <History total={t} /> : !p.rows.length ? <Card title="My portfolio" right={adding}><div className="empty"><b>No shares to show yet</b><span>Search for a share you own and enter how many you have and your average buy price, or import the holdings file from Groww or another broker.<br />Your portfolio stays on this computer. It is never uploaded, not even to your online page.</span><Found /></div></Card> : <>
       <div className="grid c4">
         <Card className="hero"><div className="lab">Current value</div><div className="big" style={{ fontSize: 38 }}>{rupees(t.value, 0)}</div><span className={`live ${p.source && p.market_open ? '' : 'off'}`}>{when}</span></Card>
         <Card><div className="lab">Total gain or loss</div><div className={`num b ${tone(t.gain)}`} style={{ fontSize: 31, lineHeight: 1.25 }}>{gain(t.gain)}</div><Change value={t.gain_pct} /> <span className="lab">since you bought</span>{Boolean(t.sold || t.dividends) && <Link className="lab" style={{ display: 'block', marginTop: 5, textDecoration: 'underline', textUnderlineOffset: 2 }} to="?tab=history">{gain(t.all)} with sold shares and dividends</Link>}</Card>
@@ -56,6 +56,13 @@ export function Portfolio() {
       </div>}
     </>}
   </>
+}
+
+/** After a new installation: the shares may still be in a backup. */
+function Found() {
+  const { data } = useGet<BackupData>('/backup'), copy = data?.files.find((f) => f.counts.shares > 0)
+  if (data?.now.shares) return <span>Your {data.now.shares === 1 ? 'share is' : `${data.now.shares} shares are`} saved, and will show here when the app has loaded the list of stocks.</span>
+  return copy ? <Link className="btn line" to="/status?tab=backup">A copy from {day(copy.made_at.slice(0, 10))} has {copy.counts.shares} {copy.counts.shares === 1 ? 'share' : 'shares'}. Bring it back?</Link> : null
 }
 
 const Parts = ({ items, total, pill }: { items: { name: string; value: number; color: string }[]; total: number; pill?: boolean }) => {

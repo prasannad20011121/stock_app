@@ -7,8 +7,9 @@ from app.services import live
 
 
 @pytest.fixture(autouse=True)
-def offline(monkeypatch):
-    """Tests never touch the internet, and never use real keys."""
+def offline(monkeypatch, tmp_path_factory):
+    """Tests never touch the internet, never use real keys, and never write to the user's real backups."""
+    monkeypatch.setattr(config, "BACKUP_DIR", tmp_path_factory.mktemp("home") / "backups")
     def blocked(*a, **k):
         raise AssertionError("a test tried to use the internet")
     monkeypatch.setattr(httpx, "get", blocked)

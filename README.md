@@ -37,6 +37,16 @@ On the **Portfolio** page, add the shares you own to see your gain or loss, the 
 
 Your portfolio stays in the `data` folder on this computer. It is never uploaded and is not on the online page. Two things do go out: price requests to NSE or Upstox name the shares (not how many you have), and a Telegram alert, if you set that up, says that you own the share. All amounts are before tax and brokerage.
 
+## Backup
+
+Your shares, sales, dividends, watchlist, notes, alerts, saved screens and score settings are only on your computer, so the app backs them up. See **Data status**, then **Backup**.
+
+- **By itself:** while it is open, the app saves a small copy on each day that something changed, and keeps the last 30. They are in the folder `Stock Analyser backups` in your Windows user folder (`C:\Users\your name`), outside the app's folder. To use another folder, add a line like `BACKUP_DIR=D:\My backups` to your `.env` file.
+- **On a USB drive:** press **Save a copy**. Do this now and then, because the automatic copies are lost if the computer breaks. The file has no password, so keep it safe.
+- **Bring it back:** choose a copy from the list, or press **Use a file**. What you have now is saved first, so you can go back.
+- **New or damaged database:** if the app starts without its database, or it is too damaged to open, your own data comes back from the newest copy by itself. Prices are downloaded again.
+- **Not included:** prices and company results, your keys in `.env`, and past backtests.
+
 ## Calendar
 
 The **Calendar** page shows result dates, dividends, splits, bonus shares, rights issues and buybacks. The shares you own or watch come first, with the dividend you would get. The same dates are on each stock's page and on your Portfolio page.

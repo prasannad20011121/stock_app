@@ -40,6 +40,11 @@ export interface HistoryData {
   sales: Sale[]; dividends: { id: number; symbol: string; name: string; date: string; per_share: N; quantity: N; total: number; source: 'auto' | 'manual' }[]
   years: { name: string; sold: number; dividends: number }[]
 }
+export interface BackupCounts { shares: number; sales: number; dividends: number; watched: number; alerts: number; screens: number }
+export interface BackupData {
+  folder: string; now: BackupCounts; something: boolean; error: string | null; restored: { at: string; from: string } | null
+  files: { name: string; made_at: string; counts: BackupCounts; before_restore: boolean }[]
+}
 export interface FileResult { found: { symbol: string; name: string; quantity: number; price: number }[]; missing: { name: string; why: string }[] }
 export interface Peer { symbol: string; name: string; price: N; change_pct: N; market_cap: N; ret12m: N; pe: N; pb: N; roe: N; sales_yoy: N; overall: N; indication: Indication; thin: boolean; self: boolean }
 export interface Peers { group: string | null; industry: string; total: number; rows: Peer[]; middle: Record<'ret12m' | 'pe' | 'pb' | 'roe' | 'sales_yoy', N> }
@@ -72,12 +77,12 @@ export interface SentAlert { id: number; sent_at: string; symbol: string; name: 
 export interface Source { ok_at: string | null; error: string | null; on?: boolean; available?: boolean; from?: 'upstox' | 'nse' | null; key?: boolean }
 export interface Named { symbol: string; name: string }
 /** The server these screens need. An app that was updated while running still has the older one. */
-export const API = 2
+export const API = 3
 export interface Status {
   api?: number
   prices_date: string | null; market_open: boolean; unread_alerts: number
   update: { running: boolean; step: string; done: number; total: number; error: string | null }
-  sources: Record<'daily' | 'history' | 'financials' | 'news' | 'events' | 'live' | 'telegram' | 'online', Source>
+  sources: Record<'daily' | 'history' | 'financials' | 'news' | 'events' | 'backup' | 'live' | 'telegram' | 'online', Source>
   health: { total: number; smaller: number; thin: number; rated: number; old_results: Named[]; no_results: Named[]; repaired: Named[] }
   weights: Weights
 }
